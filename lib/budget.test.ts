@@ -7,8 +7,10 @@ import {
   formatDueLabel,
   getUpcomingBills,
   isPaid,
+  describeSchedule,
   markPaidPayload,
-  monthlyIncomeEstimate,
+  parsePayDays,
+  paydaysInMonth,
   summarizeMonth,
 } from "./budget";
 
@@ -40,17 +42,41 @@ function income(overrides: Partial<BudgetIncome>): BudgetIncome {
   };
 }
 
-describe("monthlyIncomeEstimate", () => {
-  it("multiplies monthly pay by times per month", () => {
-    expect(monthlyIncomeEstimate(income({}))).toBe(2000);
+describe("paydaysInMonth", () => {
+  const keys = (i: BudgetIncome, month: string) => paydaysInMonth(i, month).map((p) => p.dateKey);
+
+  it("pays monthly sources on their days", () => {
+    expect(keys(income({}), "2026-12")).toEqual(["2026-12-01", "2026-12-15"]);
   });
 
-  it("averages weekly pay over 52/12 weeks", () => {
-    expect(monthlyIncomeEstimate(income({ frequencyType: "weekly", frequencyValue: 2 }))).toBe(2166.67);
+  it("moves day 31 (or 30) to the last day of a short month", () => {
+    const i = income({ frequencyDays: [15, 31], frequencyValue: 2 });
+    expect(keys(i, "2027-02")).toEqual(["2027-02-15", "2027-02-28"]);
+    expect(keys(income({ frequencyDays: [30, 31] }), "2027-02")).toEqual(["2027-02-28"]);
   });
 
-  it("treats a zero frequency as 1", () => {
-    expect(monthlyIncomeEstimate(income({ frequencyValue: 0 }))).toBe(1000);
+  it("counts biweekly paydays from an anchor before the month", () => {
+    const i = income({ frequencyType: "weekly", frequencyValue: 2, frequencyDays: [5], anchorDate: "2026-01-02" });
+    // Fridays every 2 weeks from Jan 2 2026: ... Dec 4, Dec 18; Jan 1 2027, Jan 15, Jan 29 (a 3-paycheck month)
+    expect(keys(i, "2026-12")).toEqual(["2026-12-04", "2026-12-18"]);
+    expect(keys(i, "2027-01")).toEqual(["2027-01-01", "2027-01-15", "2027-01-29"]);
+  });
+
+  it("counts from an anchor after the month too", () => {
+    const i = income({ frequencyType: "weekly", frequencyValue: 2, anchorDate: "2027-06-04T00:00:00.000Z" });
+    expect(keys(i, "2026-12")).toEqual(["2026-12-04", "2026-12-18"]);
+  });
+
+  it("has no paydays for a weekly source without an anchor", () => {
+    expect(keys(income({ frequencyType: "weekly", anchorDate: null }), "2026-12")).toEqual([]);
+  });
+
+  it("describes schedules", () => {
+    expect(describeSchedule(income({ frequencyDays: [1, 15] }))).toBe("1st & 15th");
+    expect(describeSchedule(income({ frequencyDays: [22, 31] }))).toBe("22nd & last day");
+    expect(
+      describeSchedule(income({ frequencyType: "weekly", frequencyValue: 2, anchorDate: "2026-01-02" }))
+    ).toBe("Every 2 weeks from Jan 2");
   });
 });
 
@@ -68,7 +94,7 @@ describe("summarizeMonth", () => {
       today
     );
     expect(s).toEqual({
-      incomeEstimate: 2000,
+      incomeTotal: 2000,
       dueTotal: 1320.3,
       paidTotal: 1210,
       remainingTotal: 110.3,
@@ -122,5 +148,19 @@ describe("dates and payments", () => {
     expect(formatDueLabel(0)).toBe("Due today");
     expect(formatDueLabel(1)).toBe("Due tomorrow");
     expect(formatDueLabel(5)).toBe("Due in 5 days");
+  });
+});
+
+describe("parsePayDays", () => {
+  it("parses days and 'last'", () => {
+    expect(parsePayDays("1, 15")).toEqual([1, 15]);
+    expect(parsePayDays("15 last")).toEqual([15, 31]);
+  });
+
+  it("rejects empty or out-of-range input", () => {
+    expect(parsePayDays("")).toBeNull();
+    expect(parsePayDays("0, 15")).toBeNull();
+    expect(parsePayDays("32")).toBeNull();
+    expect(parsePayDays("first")).toBeNull();
   });
 });

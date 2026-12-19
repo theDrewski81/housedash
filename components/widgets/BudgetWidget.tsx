@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import Widget from "@/components/ui/Widget";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -8,7 +8,7 @@ import {
   type BudgetIncome,
   type ExpenseCategory,
   EXPENSE_CATEGORY_LABELS,
-  dateKeyToStoredIso,
+  allPaydaysInMonth,
   dueDateKey,
   formatCurrency,
   formatDateKey,
@@ -34,17 +34,8 @@ const SOON_DAYS = 7;
 /** How far ahead the expanded list looks for bills. */
 const UPCOMING_DAYS = 30;
 
-const emptyNewBill = () => ({
-  source: "",
-  amount: "",
-  dueDate: localDateKey(new Date()),
-  category: "bills" as ExpenseCategory,
-});
-
 export default function BudgetWidget({ isExpanded, onExpandToggle }: BudgetWidgetProps = {}) {
   const queryClient = useQueryClient();
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [newBill, setNewBill] = useState(emptyNewBill);
 
   const expensesQuery = useQuery<BudgetExpense[]>({
     queryKey: EXPENSES_KEY,
@@ -75,6 +66,7 @@ export default function BudgetWidget({ isExpanded, onExpandToggle }: BudgetWidge
   const summary = summarizeMonth(incomes, expenses, today);
   const upcoming = getUpcomingBills(expenses, today, UPCOMING_DAYS);
   const dueSoon = upcoming.filter((b) => b.daysUntilDue <= SOON_DAYS);
+  const paydays = allPaydaysInMonth(incomes, todayKey);
   const paidThisMonth = expenses
     .filter((e) => isPaid(e) && dueDateKey(e.dueDate).startsWith(todayKey.slice(0, 7)))
     .sort((a, b) => dueDateKey(a.dueDate).localeCompare(dueDateKey(b.dueDate)));
@@ -93,37 +85,6 @@ export default function BudgetWidget({ isExpanded, onExpandToggle }: BudgetWidge
       queryClient.invalidateQueries({ queryKey: EXPENSES_KEY });
     },
   });
-
-  const createMutation = useMutation({
-    mutationFn: async (bill: ReturnType<typeof emptyNewBill>) => {
-      const response = await fetch("/api/widgets/budget/expenses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          source: bill.source.trim(),
-          amount: Number(bill.amount),
-          dueDate: dateKeyToStoredIso(bill.dueDate),
-          category: bill.category,
-        }),
-      });
-      if (!response.ok) throw new Error("Failed to create expense");
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: EXPENSES_KEY });
-      setShowAddForm(false);
-      setNewBill(emptyNewBill());
-    },
-  });
-
-  const newBillAmount = Number(newBill.amount);
-  const canAddBill =
-    newBill.source.trim() !== "" &&
-    newBill.amount !== "" &&
-    Number.isFinite(newBillAmount) &&
-    newBillAmount > 0 &&
-    newBill.dueDate !== "" &&
-    !createMutation.isPending;
 
   const markPaid = (expense: BudgetExpense) =>
     updateMutation.mutate({ id: expense.id, data: markPaidPayload(expense, new Date()) });
@@ -153,7 +114,7 @@ export default function BudgetWidget({ isExpanded, onExpandToggle }: BudgetWidge
   );
 
   const summaryRows: { label: string; value: number; className?: string }[] = [
-    { label: "Income (est.)", value: summary.incomeEstimate },
+    { label: "Income this month", value: summary.incomeTotal },
     { label: "Due this month", value: summary.dueTotal },
     { label: "Paid", value: summary.paidTotal, className: "text-green-400" },
     { label: "Still to pay", value: summary.remainingTotal },
@@ -170,70 +131,19 @@ export default function BudgetWidget({ isExpanded, onExpandToggle }: BudgetWidge
         ))}
       </div>
       {incomes.length === 0 && !isLoading && (
-        <div className="text-xs text-gray-400">No income sources yet, so income shows as $0.</div>
+        <div className="text-xs text-gray-400">No income set up yet. An admin can add it in Settings.</div>
       )}
-
-      <div className="flex justify-between items-center">
-        <h3 className="font-semibold">Upcoming bills</h3>
-        <button
-          onClick={() => setShowAddForm(!showAddForm)}
-          className="text-sm bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded"
-        >
-          {showAddForm ? "Cancel" : "Add Bill"}
-        </button>
-      </div>
-
-      {showAddForm && (
-        <div className="bg-gray-700 rounded p-3 space-y-2">
-          <input
-            type="text"
-            placeholder="Name (e.g. Electric)"
-            value={newBill.source}
-            onChange={(e) => setNewBill({ ...newBill, source: e.target.value })}
-            className="w-full bg-gray-600 rounded px-3 py-2 text-sm"
-          />
-          <div className="flex gap-2">
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              placeholder="Amount"
-              value={newBill.amount}
-              onChange={(e) => setNewBill({ ...newBill, amount: e.target.value })}
-              className="w-1/2 bg-gray-600 rounded px-3 py-2 text-sm"
-            />
-            <input
-              type="date"
-              value={newBill.dueDate}
-              onChange={(e) => setNewBill({ ...newBill, dueDate: e.target.value })}
-              className="w-1/2 bg-gray-600 rounded px-3 py-2 text-sm"
-            />
-          </div>
-          <select
-            value={newBill.category}
-            onChange={(e) => setNewBill({ ...newBill, category: e.target.value as ExpenseCategory })}
-            className="w-full bg-gray-600 rounded px-3 py-2 text-sm"
-          >
-            {(Object.keys(EXPENSE_CATEGORY_LABELS) as ExpenseCategory[]).map((c) => (
-              <option key={c} value={c}>
-                {EXPENSE_CATEGORY_LABELS[c]}
-              </option>
-            ))}
-          </select>
-          <button
-            onClick={() => createMutation.mutate(newBill)}
-            disabled={!canAddBill}
-            className="w-full bg-green-600 hover:bg-green-700 px-3 py-2 rounded text-sm disabled:opacity-50"
-          >
-            Add
-          </button>
-          {createMutation.isError && (
-            <div className="text-red-400 text-xs">Couldn&apos;t add the bill. Try again.</div>
-          )}
+      {paydays.length > 0 && (
+        <div className="text-xs text-gray-400 space-y-0.5">
+          {paydays.map((p) => (
+            <div key={`${p.incomeId}-${p.dateKey}`} className={p.dateKey < todayKey ? "opacity-60" : ""}>
+              {formatDateKey(p.dateKey)} · {p.source} · {formatCurrency(p.amount)}
+            </div>
+          ))}
         </div>
       )}
 
+      <h3 className="font-semibold">Upcoming bills</h3>
       {isLoading ? (
         <div className="text-gray-400">Loading...</div>
       ) : upcoming.length === 0 ? (
