@@ -26,7 +26,6 @@ This doc helps bring Cursor AI (or a human) up to speed when switching machines 
 | `components/widgets/GroceriesWidget.tsx` | Groceries: add, edit, delete, categories, deduplication. |
 | `app/dashboard/admin/settings/page.tsx` | Admin Settings: weather location, calendars, Projects labels/colors; schema-status banner for weather columns. |
 | `app/dashboard/admin/logs/page.tsx` | Admin Logs: audit log; optional debug log toggle. |
-| `app/api/debug-log/route.ts` | Debug: POST client logs → `.cursor` log files (kiosk/sign-in instrumentation). |
 | `prisma/schema.prisma` | Data model: User, Account, AppConfig, UserPreferences, ProjectTodo, Dinners, Groceries, Budget, etc. |
 
 ## Current state

@@ -1,15 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getHouseholdUserId } from "@/lib/auth-helpers";
+import { adminOnlyResponse } from "@/lib/api-guards";
+import { incomeSchema, validationError } from "@/lib/budget-schemas";
 import { prisma } from "@/lib/db/prisma";
 import { withLiveUpdate } from "@/lib/live-updates";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     const householdUserId = await getHouseholdUserId();
 
     const incomes = await prisma.budgetIncome.findMany({
       where: { userId: householdUserId },
-      orderBy: { createdAt: "desc" },
+      orderBy: { createdAt: "asc" },
     });
 
     return NextResponse.json(incomes);
@@ -22,20 +24,19 @@ export async function GET(request: NextRequest) {
   }
 }
 
+/** Admin only: income is managed in Admin Settings. */
 async function handlePOST(request: NextRequest) {
+  const denied = await adminOnlyResponse();
+  if (denied) return denied;
   try {
     const householdUserId = await getHouseholdUserId();
-    const body = await request.json();
+    const parsed = incomeSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(validationError(parsed.error), { status: 400 });
+    }
 
     const income = await prisma.budgetIncome.create({
-      data: {
-        userId: householdUserId,
-        source: body.source,
-        expectedPay: body.expectedPay,
-        frequencyType: body.frequencyType,
-        frequencyValue: body.frequencyValue,
-        frequencyDays: body.frequencyDays,
-      },
+      data: { userId: householdUserId, ...parsed.data },
     });
 
     return NextResponse.json(income);

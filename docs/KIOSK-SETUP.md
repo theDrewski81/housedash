@@ -9,9 +9,11 @@ Generate a secret token and set it in `.env`:
 **PowerShell:**
 ```powershell
 # Generate (copy the output into .env as KIOSK_TOKEN=...)
-[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]])
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); -join ($b | % { $_.ToString('x2') })
 ```
 Or use OpenSSL if available: `openssl rand -hex 32`
+
+Use a hex token (as above): it has no `+`, `/` or `=`, so it survives being put in the `?kiosk=` URL unchanged.
 
 Then in `.env`:
 ```env

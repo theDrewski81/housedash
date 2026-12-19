@@ -268,20 +268,6 @@ export default function DinnersWidget({
       const startDate = format(today, "yyyy-MM-dd");
       const endDate = format(addDays(today, 6), "yyyy-MM-dd");
       const ctx = getClientTimeContext();
-      // #region agent log
-      fetch("http://127.0.0.1:7832/ingest/c0ef89d9-077f-4a38-976e-46e2b7cf1042", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "79a07d" },
-        body: JSON.stringify({
-          sessionId: "79a07d",
-          location: "DinnersWidget.tsx:dinners queryFn",
-          message: "Dinners widget: client today and range",
-          data: { clientToday: ctx.todayKey, timezone: ctx.timezone, startDate, endDate },
-          timestamp: Date.now(),
-          hypothesisId: "H1_H2",
-        }),
-      }).catch(() => {});
-      // #endregion
       const res = await fetch(
         `/api/widgets/dinners?startDate=${startDate}&endDate=${endDate}&timezone=${encodeURIComponent(ctx.timezone)}`
       );
@@ -304,20 +290,6 @@ export default function DinnersWidget({
     queryFn: async () => {
       const asOf = format(today, "yyyy-MM-dd");
       const ctx = getClientTimeContext();
-      // #region agent log
-      fetch("http://127.0.0.1:7832/ingest/c0ef89d9-077f-4a38-976e-46e2b7cf1042", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "79a07d" },
-        body: JSON.stringify({
-          sessionId: "79a07d",
-          location: "DinnersWidget.tsx:recent queryFn",
-          message: "Dinners recent: client asOf (local today)",
-          data: { asOf, clientToday: ctx.todayKey, timezone: ctx.timezone },
-          timestamp: Date.now(),
-          hypothesisId: "H1",
-        }),
-      }).catch(() => {});
-      // #endregion
       const res = await fetch(
         `/api/widgets/dinners/recent?asOf=${asOf}&timezone=${encodeURIComponent(ctx.timezone)}`
       );
