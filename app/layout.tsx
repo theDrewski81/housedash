@@ -7,6 +7,10 @@ export const metadata: Metadata = {
   title: "Home Dashboard",
   description: "Interactive home dashboard for household management",
   themeColor: "#1f2937",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

@@ -7,6 +7,7 @@ import type { MetadataRoute } from "next";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: "/",
     name: "Home Dashboard",
     short_name: "Dashboard",
     description: "Household dashboard: weather, schedule, dinners, groceries, budget",
@@ -15,19 +16,18 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#111827",
     theme_color: "#1f2937",
     orientation: "any",
+    // Chrome on Android needs raster icons (192px and 512px) before it offers
+    // "Install app"; an SVG-only manifest falls back to a plain shortcut at best.
     icons: [
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       {
-        src: "/icon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
-        purpose: "any",
-      },
-      {
-        src: "/icon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
+        src: "/icon-maskable-512.png",
+        sizes: "512x512",
+        type: "image/png",
         purpose: "maskable",
       },
+      { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
     ],
   };
 }
