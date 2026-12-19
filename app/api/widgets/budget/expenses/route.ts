@@ -3,6 +3,7 @@ import { getHouseholdUserId } from "@/lib/auth-helpers";
 import { adminOnlyResponse } from "@/lib/api-guards";
 import { expenseCreateSchema, validationError } from "@/lib/budget-schemas";
 import { prisma } from "@/lib/db/prisma";
+import { withLiveUpdate } from "@/lib/live-updates";
 
 export async function GET(request: NextRequest) {
   try {
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
 }
 
 /** Admin only: bills are managed in Admin Settings. */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const denied = await adminOnlyResponse();
   if (denied) return denied;
   try {
@@ -60,3 +61,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withLiveUpdate("budget", handlePOST);

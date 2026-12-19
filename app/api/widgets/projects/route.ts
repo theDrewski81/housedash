@@ -8,6 +8,7 @@ import {
 } from "@/lib/project-todo-api";
 import { prisma } from "@/lib/db/prisma";
 import { ProjectTodoStatus } from "@prisma/client";
+import { withLiveUpdate } from "@/lib/live-updates";
 
 export async function GET(request: NextRequest) {
   try {
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const householdUserId = await getHouseholdUserId();
     const body = await request.json();
@@ -115,3 +116,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withLiveUpdate("projects", handlePOST);
