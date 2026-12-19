@@ -5,6 +5,19 @@ import {
 } from "@/lib/api/calendar";
 import { getAppConfig } from "@/lib/app-config";
 
+/** Returns the IANA timezone if valid, otherwise UTC. */
+function resolveTimezone(value: string | null): string {
+  if (!value) return "UTC";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return value;
+  } catch {
+    return "UTC";
+  }
+}
+
+export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
   try {
     const apiKey = process.env.GOOGLE_CALENDAR_API_KEY;
@@ -19,10 +32,12 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
-    const timezone = searchParams.get("timezone") ?? "UTC";
-    const timeMin = searchParams.get("timeMin"); // Client "now" as ISO; when set, window and next-event use client time
+    const timezone = resolveTimezone(searchParams.get("timezone"));
+    // Client "now" as ISO; when valid, the fetch window and next event use client time.
+    const timeMinParam = searchParams.get("timeMin");
+    const timeMin =
+      timeMinParam && !Number.isNaN(Date.parse(timeMinParam)) ? timeMinParam : null;
     const calendarIdOverride = searchParams.get("calendarId");
-
 
     const config = await getAppConfig();
     const calendarConfigs = config.calendarConfigs;

@@ -1,3 +1,6 @@
+import { addDaysToDateStr, getDateKeyInTimezone, getStartOfDayInTimezone } from "@/lib/date-utils";
+import { findNextEvent, groupEventsByDay } from "@/lib/schedule-events";
+
 export interface CalendarEvent {
   id: string;
   summary: string;
@@ -25,33 +28,48 @@ export interface ScheduleData {
   }>;
 }
 
-/** Get local date key (YYYY-MM-DD) for a date in the given timezone */
-function getDateKeyInTimezone(date: Date, timezone: string): string {
-  return date.toLocaleDateString("en-CA", { timeZone: timezone });
+/** Days shown in the weekly view, starting with today. */
+const SCHEDULE_DAYS = 7;
+
+/** Fetch window: from `now` to the end of the last day shown, in the user's timezone. */
+function getScheduleWindow(now: Date, timezone: string) {
+  const todayKey = getDateKeyInTimezone(now, timezone);
+  const timeMax = getStartOfDayInTimezone(addDaysToDateStr(todayKey, SCHEDULE_DAYS), timezone);
+  return { todayKey, timeMax };
 }
 
-export async function getCalendarEvents(
+function buildSchedule(
+  events: CalendarEvent[],
+  now: Date,
+  timezone: string,
+  todayKey: string
+): ScheduleData {
+  return {
+    nextEvent: findNextEvent(events, now, timezone),
+    weeklyEvents: groupEventsByDay(events, timezone, todayKey),
+  };
+}
+
+/**
+ * Fetches events from one public Google calendar that have not ended by `now`
+ * (Google's timeMin filters on end time, so events in progress are included).
+ */
+async function fetchCalendarEvents(
   calendarId: string,
-  timezone = "UTC",
-  /** If provided (client "now" as ISO), use for timeMin/timeMax and next-event; otherwise use server time */
-  timeMinISO?: string
-): Promise<ScheduleData> {
+  now: Date,
+  timeMax: Date
+): Promise<CalendarEvent[]> {
   const apiKey = process.env.GOOGLE_CALENDAR_API_KEY;
   if (!apiKey) {
     throw new Error("GOOGLE_CALENDAR_API_KEY is not set");
   }
 
-  const now = timeMinISO ? new Date(timeMinISO) : new Date();
-  const weekFromNow = new Date(now.getTime() + 7 * 86400000);
-
-  const timeMin = now.toISOString();
-  const timeMax = weekFromNow.toISOString();
-
   const params = new URLSearchParams({
-    timeMin,
-    timeMax,
+    timeMin: now.toISOString(),
+    timeMax: timeMax.toISOString(),
     singleEvents: "true",
     orderBy: "startTime",
+    maxResults: "250",
     key: apiKey,
   });
 
@@ -61,7 +79,7 @@ export async function getCalendarEvents(
     Referer: `${baseUrl}/`,
   };
 
-  const response = await fetch(url, { headers });
+  const response = await fetch(url, { headers, cache: "no-store" });
   const data = await response.json();
 
   if (!response.ok) {
@@ -71,54 +89,28 @@ export async function getCalendarEvents(
     throw new Error(msg);
   }
 
-  const events: CalendarEvent[] = (data.items || []).map((item: any) => ({
-    id: item.id,
-    summary: item.summary || "No title",
-    description: item.description,
-    start: item.start,
-    end: item.end,
-    location: item.location,
-  }));
-
-  // Find next event (first event that hasn't ended yet: ongoing or upcoming)
-  const nextEvent =
-    events.find((e) => {
-      const endDate = e.end.dateTime
-        ? new Date(e.end.dateTime)
-        : new Date(e.end.date!);
-      return endDate > now;
-    }) || null;
-
-  // Group events by day (use user timezone for correct local date)
-  const weeklyEventsMap: { [key: string]: CalendarEvent[] } = {};
-  events.forEach((event) => {
-    const eventDate = event.start.dateTime
-      ? new Date(event.start.dateTime)
-      : new Date(event.start.date!);
-    const dateKey = getDateKeyInTimezone(eventDate, timezone);
-
-    if (!weeklyEventsMap[dateKey]) {
-      weeklyEventsMap[dateKey] = [];
-    }
-    weeklyEventsMap[dateKey].push(event);
-  });
-
-  const weeklyEvents = Object.entries(weeklyEventsMap)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, events]) => ({
-      date,
-      events: events.sort((a, b) => {
-        const aTime = a.start.dateTime
-          ? new Date(a.start.dateTime).getTime()
-          : 0;
-        const bTime = b.start.dateTime
-          ? new Date(b.start.dateTime).getTime()
-          : 0;
-        return aTime - bTime;
-      }),
+  return (data.items || [])
+    .filter((item: any) => item.status !== "cancelled")
+    .map((item: any) => ({
+      id: item.id,
+      summary: item.summary || "No title",
+      description: item.description,
+      start: item.start,
+      end: item.end,
+      location: item.location,
     }));
+}
 
-  return { nextEvent, weeklyEvents };
+export async function getCalendarEvents(
+  calendarId: string,
+  timezone = "UTC",
+  /** If provided (client "now" as ISO), use for the window and next event; otherwise use server time */
+  timeMinISO?: string
+): Promise<ScheduleData> {
+  const now = timeMinISO ? new Date(timeMinISO) : new Date();
+  const { todayKey, timeMax } = getScheduleWindow(now, timezone);
+  const events = await fetchCalendarEvents(calendarId, now, timeMax);
+  return buildSchedule(events, now, timezone, todayKey);
 }
 
 export type CalendarConfig = { id: string; color?: string };
@@ -133,69 +125,29 @@ export async function getCalendarEventsFromConfigs(
     return { nextEvent: null, weeklyEvents: [] };
   }
 
+  const now = timeMinISO ? new Date(timeMinISO) : new Date();
+  const { todayKey, timeMax } = getScheduleWindow(now, timezone);
+
   const results = await Promise.allSettled(
-    configs.map((c) => getCalendarEvents(c.id, timezone, timeMinISO))
+    configs.map((c) => fetchCalendarEvents(c.id, now, timeMax))
   );
 
-  const weeklyEventsMap: { [key: string]: CalendarEvent[] } = {};
-
-  for (let i = 0; i < results.length; i++) {
-    const result = results[i];
+  const events: CalendarEvent[] = [];
+  results.forEach((result, i) => {
     const config = configs[i];
     if (result.status !== "fulfilled") {
       console.warn(`Calendar ${config.id} failed:`, result.reason);
-      continue;
+      return;
     }
-    const { weeklyEvents } = result.value;
-    const color = config.color;
-
-    const tagEvent = (e: CalendarEvent): CalendarEvent => ({
-      ...e,
-      id: `${config.id}__${e.id}`,
-      calendarId: config.id,
-      color,
-    });
-
-    weeklyEvents.forEach((day) => {
-      if (!weeklyEventsMap[day.date]) weeklyEventsMap[day.date] = [];
-      day.events.forEach((e) => {
-        weeklyEventsMap[day.date].push(tagEvent(e));
+    for (const e of result.value) {
+      events.push({
+        ...e,
+        id: `${config.id}__${e.id}`,
+        calendarId: config.id,
+        color: config.color,
       });
-    });
-  }
-
-  const weeklyEvents = Object.entries(weeklyEventsMap)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, events]) => ({
-      date,
-      events: events.sort((a, b) => {
-        const aTime = a.start.dateTime
-          ? new Date(a.start.dateTime).getTime()
-          : 0;
-        const bTime = b.start.dateTime
-          ? new Date(b.start.dateTime).getTime()
-          : 0;
-        return aTime - bTime;
-      }),
-    }));
-
-  const now = timeMinISO ? new Date(timeMinISO) : new Date();
-  const allEvents = Object.values(weeklyEventsMap).flat().sort((a, b) => {
-    const aStart = a.start.dateTime
-      ? new Date(a.start.dateTime).getTime()
-      : new Date(a.start.date!).getTime();
-    const bStart = b.start.dateTime
-      ? new Date(b.start.dateTime).getTime()
-      : new Date(b.start.date!).getTime();
-    return aStart - bStart;
+    }
   });
-  const nextEvent =
-    allEvents.find((e) => {
-      const endDate = e.end.dateTime
-        ? new Date(e.end.dateTime)
-        : new Date(e.end.date!);
-      return endDate > now;
-    }) ?? null;
 
-  return { nextEvent, weeklyEvents };
+  return buildSchedule(events, now, timezone, todayKey);
 }
