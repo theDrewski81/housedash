@@ -35,65 +35,8 @@ function LoginContent() {
     }
   }, [status, router]);
 
-  // When kiosk login fails (error param), flush server-side kiosk auth buffer into debug log so it can be read
-  useEffect(() => {
-    if (!errorParam || !showGenericError) return;
-    fetch("/api/debug-kiosk-buffer")
-      .then((r) => r.json())
-      .then(({ payloads }: { payloads?: Record<string, unknown>[] }) => {
-        if (!Array.isArray(payloads)) return;
-        payloads.forEach((p) => {
-          fetch("/api/debug-log", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(p),
-          }).catch(() => {});
-        });
-        const flushPayload = {
-          sessionId: "146b76",
-          location: "app/login/page.tsx:flush",
-          message: "server buffer flushed into debug log",
-          data: { count: payloads.length, errorParam },
-          hypothesisId: "H3",
-          timestamp: Date.now(),
-        };
-        fetch("/api/debug-log", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(flushPayload),
-        }).catch(() => {});
-      })
-      .catch(() => {});
-  }, [errorParam, showGenericError]);
-
   useEffect(() => {
     const search = typeof window !== "undefined" ? window.location.search : "";
-    const viewportW = typeof window !== "undefined" ? window.innerWidth : 0;
-    const viewportH = typeof window !== "undefined" ? window.innerHeight : 0;
-    const tabletMinWidth = 768;
-    const meetsKioskRequirements = viewportW >= tabletMinWidth;
-    // #region agent log
-    if (search.includes("kiosk=") || search.includes("kiosk")) {
-      const payload = {
-        sessionId: "146b76",
-        location: "app/login/page.tsx:useEffect",
-        message: "effect run",
-        data: {
-          viewportWidth: viewportW,
-          viewportHeight: viewportH,
-          meetsKioskRequirements,
-          tabletMinWidth,
-          isTablet,
-          kioskAttempted: kioskAttempted.current,
-          search: search.slice(0, 80),
-        },
-        hypothesisId: "H3",
-        timestamp: Date.now(),
-      };
-      fetch("/api/debug-log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }).catch(() => {});
-      fetch("http://127.0.0.1:7832/ingest/c0ef89d9-077f-4a38-976e-46e2b7cf1042", { method: "POST", headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "146b76" }, body: JSON.stringify(payload) }).catch(() => {});
-    }
-    // #endregion
     // Kiosk only on tablet; phones get standard mobile (Google sign-in only)
     if (!isTablet || kioskAttempted.current) return;
 

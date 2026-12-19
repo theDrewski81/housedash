@@ -1,12 +1,9 @@
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import type { UserRole, UserStatus } from "@prisma/client";
-import fs from "fs";
 import { NextAuthOptions } from "next-auth";
 import type { AdapterUser } from "next-auth/adapters";
-import path from "path";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
-import { pushKioskDebugPayload } from "./debug-kiosk-buffer";
 import { getAppConfig } from "./app-config";
 import { prisma } from "./db/prisma";
 
@@ -120,38 +117,6 @@ export const authOptions = {
       },
       async authorize(credentials) {
         let token = credentials?.token;
-        // #region agent log
-        const debugLogPath = path.join(process.cwd(), ".cursor", "debug-146b76.log");
-        const logIngest = (message: string, data: Record<string, unknown>, hypothesisId: string) => {
-          const payload = { sessionId: "146b76", location: "lib/auth.ts:authorize", message, data, hypothesisId, timestamp: Date.now() };
-          try {
-            pushKioskDebugPayload(payload);
-          } catch { /* noop */ }
-          try {
-            const dir = path.dirname(debugLogPath);
-            if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-            fs.appendFileSync(debugLogPath, JSON.stringify(payload) + "\n");
-          } catch { /* noop */ }
-          const baseUrl = process.env.NEXTAUTH_URL;
-          if (baseUrl) {
-            fetch(`${baseUrl.replace(/\/$/, "")}/api/debug-log`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload),
-            }).catch(() => {});
-          }
-          fetch("http://127.0.0.1:7832/ingest/c0ef89d9-077f-4a38-976e-46e2b7cf1042", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "146b76" },
-            body: JSON.stringify(payload),
-          }).catch(() => {});
-        };
-        logIngest("authorize entry", {
-          tokenLen: typeof token === "string" ? token.length : 0,
-          tokenHasSpace: typeof token === "string" && token.includes(" "),
-          envLen: process.env.KIOSK_TOKEN?.length ?? 0,
-        }, "H1,H2");
-        // #endregion
         // application/x-www-form-urlencoded decodes + as space; base64 tokens use +. Restore before compare.
         if (typeof token === "string" && token.includes(" ")) {
           token = token.replace(/ /g, "+");
@@ -162,13 +127,7 @@ export const authOptions = {
         const receivedTrimmed = typeof token === "string" ? trimPadding(token) : "";
         const envTrimmed = trimPadding(envToken);
         const tokenMatches = !!(receivedTrimmed && envTrimmed && receivedTrimmed === envTrimmed);
-        // #region agent log
-        logIngest("after token fix", { tokenMatches, hasToken: !!token, tokenLen: typeof token === "string" ? token.length : 0, receivedTrimmedLen: receivedTrimmed.length }, "H1");
-        // #endregion
         if (!receivedTrimmed || receivedTrimmed !== envTrimmed) {
-          // #region agent log
-          logIngest("authorize return null", { reason: "token_invalid" }, "H1");
-          // #endregion
           return null;
         }
         // DB may store token with or without trailing "="; look up by both.
@@ -182,13 +141,7 @@ export const authOptions = {
             ].filter((o) => o.kioskToken !== ""),
           },
         });
-        // #region agent log
-        logIngest("after findFirst", { userFound: !!user, userId: user?.id, status: user?.status }, "H2");
-        // #endregion
         if (!user) {
-          // #region agent log
-          logIngest("creating kiosk user", {}, "H2");
-          // #endregion
           try {
             user = await prisma.user.create({
               data: {
@@ -199,14 +152,8 @@ export const authOptions = {
                 role: "user",
               },
             });
-            // #region agent log
-            logIngest("kiosk user created", { userId: user.id, status: user.status }, "H2");
-            // #endregion
           } catch (err: unknown) {
             const prismaErr = err as { code?: string };
-            // #region agent log
-            logIngest("create failed", { code: prismaErr.code }, "H2");
-            // #endregion
             if (prismaErr.code === "P2002") {
               const existing = await prisma.user.findFirst({
                 where: { email: "kiosk@household.local" },
@@ -216,28 +163,16 @@ export const authOptions = {
                   where: { id: existing.id },
                   data: { kioskToken: canonicalToken },
                 });
-                // #region agent log
-                logIngest("kiosk user updated (P2002)", { userId: user.id, status: user.status }, "H2");
-                // #endregion
               }
             }
             if (!user) {
-              // #region agent log
-              logIngest("authorize return null", { reason: "create_failed" }, "H2");
-              // #endregion
               return null;
             }
           }
         }
         if (user.status !== "active") {
-          // #region agent log
-          logIngest("authorize return null", { reason: "status_not_active", status: user.status }, "H2");
-          // #endregion
           return null;
         }
-        // #region agent log
-        logIngest("authorize return user", { userId: user.id }, "H2");
-        // #endregion
         return {
           id: user.id,
           email: user.email,
@@ -251,30 +186,6 @@ export const authOptions = {
   ],
   callbacks: {
     async signIn({ user, account }) {
-      // #region agent log
-      const signInLogPath = path.join(process.cwd(), ".cursor", "debug-146b76.log");
-      const signInLog = (message: string, data: Record<string, unknown>, hypothesisId: string) => {
-        const payload = { sessionId: "146b76", location: "lib/auth.ts:signIn", message, data, hypothesisId, timestamp: Date.now() };
-        try {
-          pushKioskDebugPayload(payload);
-        } catch { /* noop */ }
-        try {
-          const dir = path.dirname(signInLogPath);
-          if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-          fs.appendFileSync(signInLogPath, JSON.stringify(payload) + "\n");
-        } catch { /* noop */ }
-        const baseUrl = process.env.NEXTAUTH_URL;
-        if (baseUrl) {
-          fetch(`${baseUrl.replace(/\/$/, "")}/api/debug-log`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          }).catch(() => {});
-        }
-        fetch("http://127.0.0.1:7832/ingest/c0ef89d9-077f-4a38-976e-46e2b7cf1042", { method: "POST", headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "146b76" }, body: JSON.stringify(payload) }).catch(() => {});
-      };
-      signInLog("signIn callback entry", { userId: user?.id, email: user?.email, provider: account?.provider }, "H4");
-      // #endregion
       // NextAuth passes a prototype user (name, email, image) without id for first-time OAuth sign-ins.
       // Look up by id first; if no id, fall back to email for manually added users.
       let dbUser: { status: UserStatus | null } | null = null;
@@ -303,9 +214,6 @@ export const authOptions = {
         }
         return true;
       })();
-      // #region agent log
-      signInLog("signIn callback result", { dbUserFound: !!dbUser, status: dbUser?.status, result: result === true ? true : result === false ? false : String(result) }, "H4");
-      // #endregion
       return result;
     },
     async redirect({ url, baseUrl }) {
