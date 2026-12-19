@@ -20,7 +20,7 @@ describe("date-utils timezone helpers", () => {
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
-        hour12: false,
+        hourCycle: "h23",
       });
       expect(formatter.format(d)).toBe("00:00:00");
       expect(getDateKeyInTimezone(d, "America/Los_Angeles")).toMatch(/2026-03-0[78]/);

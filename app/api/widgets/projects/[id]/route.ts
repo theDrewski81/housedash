@@ -8,8 +8,9 @@ import {
 } from "@/lib/project-todo-api";
 import { prisma } from "@/lib/db/prisma";
 import { ProjectTodoStatus } from "@prisma/client";
+import { withLiveUpdate } from "@/lib/live-updates";
 
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -105,7 +106,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -126,3 +127,6 @@ export async function DELETE(
     );
   }
 }
+
+export const PATCH = withLiveUpdate("projects", handlePATCH);
+export const DELETE = withLiveUpdate("projects", handleDELETE);
