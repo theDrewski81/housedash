@@ -1,30 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getHouseholdUserId } from "@/lib/auth-helpers";
+import { adminOnlyResponse } from "@/lib/api-guards";
+import { incomeSchema, validationError } from "@/lib/budget-schemas";
 import { prisma } from "@/lib/db/prisma";
 
+/** Admin only. Expects the full income object (same shape as POST). */
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await adminOnlyResponse();
+  if (denied) return denied;
   try {
     const { id } = await params;
     const householdUserId = await getHouseholdUserId();
-    const body = await request.json();
+    const parsed = incomeSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(validationError(parsed.error), { status: 400 });
+    }
 
     const income = await prisma.budgetIncome.update({
       where: {
         id,
         userId: householdUserId,
       },
-      data: {
-        ...(body.source && { source: body.source }),
-        ...(body.expectedPay !== undefined && { expectedPay: body.expectedPay }),
-        ...(body.frequencyType && { frequencyType: body.frequencyType }),
-        ...(body.frequencyValue !== undefined && {
-          frequencyValue: body.frequencyValue,
-        }),
-        ...(body.frequencyDays && { frequencyDays: body.frequencyDays }),
-      },
+      data: parsed.data,
     });
 
     return NextResponse.json(income);
@@ -37,10 +37,13 @@ export async function PATCH(
   }
 }
 
+/** Admin only. */
 export async function DELETE(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await adminOnlyResponse();
+  if (denied) return denied;
   try {
     const { id } = await params;
     const householdUserId = await getHouseholdUserId();

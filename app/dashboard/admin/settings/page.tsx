@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import UserManagementSettings from "@/components/admin/UserManagementSettings";
+import BudgetSettings from "@/components/admin/BudgetSettings";
 import { PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { DEFAULT_ACCENT_COLORS } from "@/lib/default-accent-colors";
 
@@ -464,6 +465,10 @@ export default function AdminSettingsPage() {
                   {savingProjects ? "Saving..." : "Save Projects"}
                 </button>
               </form>
+            </CollapsibleSection>
+
+            <CollapsibleSection title="Budget" defaultCollapsed={true}>
+              <BudgetSettings />
             </CollapsibleSection>
 
             <CollapsibleSection title="User Management" defaultCollapsed={true}>
