@@ -26,7 +26,8 @@ export function getStartOfDayInTimezone(dateStr: string, timezone: string): Date
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-    hour12: false,
+    // h23, not hour12:false: some ICU versions (e.g. Node 20) render midnight as "24" with hour12:false.
+    hourCycle: "h23",
   });
   const parts = formatter.formatToParts(new Date(noonUtc));
   const hour = parseInt(parts.find((p) => p.type === "hour")?.value ?? "0", 10);
