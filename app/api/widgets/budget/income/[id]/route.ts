@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getHouseholdUserId } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/db/prisma";
+import { withLiveUpdate } from "@/lib/live-updates";
 
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -37,7 +38,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -61,3 +62,6 @@ export async function DELETE(
     );
   }
 }
+
+export const PATCH = withLiveUpdate("budget", handlePATCH);
+export const DELETE = withLiveUpdate("budget", handleDELETE);

@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import type { AppSession } from "@/lib/session";
 import { isAdministrationRole } from "@/lib/user-roles";
 import HourlyPageRefresh from "@/components/layout/HourlyPageRefresh";
+import LiveUpdates from "@/components/layout/LiveUpdates";
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -72,6 +73,7 @@ export default function DashboardLayout({ children, session: sessionProp }: Dash
   return (
     <div className="min-h-screen bg-gray-900" data-dashboard-layout="with-admin-nav">
       <HourlyPageRefresh />
+      <LiveUpdates />
       <header className="bg-gray-800 border-b border-gray-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">

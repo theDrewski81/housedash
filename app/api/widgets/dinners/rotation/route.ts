@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getHouseholdUserId } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/db/prisma";
+import { withLiveUpdate } from "@/lib/live-updates";
 
 function isMissingTableError(error: unknown): boolean {
   const msg = error instanceof Error ? error.message : String(error);
@@ -41,7 +42,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const householdUserId = await getHouseholdUserId();
     const body = await request.json();
@@ -67,3 +68,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withLiveUpdate("dinners", handlePOST);
