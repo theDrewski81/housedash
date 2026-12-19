@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getHouseholdUserId } from "@/lib/auth-helpers";
+import { adminOnlyResponse } from "@/lib/api-guards";
+import { expenseCreateSchema, validationError } from "@/lib/budget-schemas";
 import { prisma } from "@/lib/db/prisma";
+import { withLiveUpdate } from "@/lib/live-updates";
 
 export async function GET(request: NextRequest) {
   try {
@@ -26,20 +29,25 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+/** Admin only: bills are managed in Admin Settings. */
+async function handlePOST(request: NextRequest) {
+  const denied = await adminOnlyResponse();
+  if (denied) return denied;
   try {
     const householdUserId = await getHouseholdUserId();
-    const body = await request.json();
+    const parsed = expenseCreateSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(validationError(parsed.error), { status: 400 });
+    }
+    const body = parsed.data;
 
     const expense = await prisma.budgetExpense.create({
       data: {
         userId: householdUserId,
-        category: body.category ?? "ad_hoc",
+        category: body.category,
         source: body.source,
         amount: body.amount,
         dueDate: new Date(body.dueDate),
-        paidAmount: body.paidAmount ?? 0,
-        paidDate: body.paidDate ? new Date(body.paidDate) : null,
         balance: body.balance ?? 0,
       },
     });
@@ -53,3 +61,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withLiveUpdate("budget", handlePOST);

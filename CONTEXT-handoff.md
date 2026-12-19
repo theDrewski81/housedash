@@ -30,7 +30,7 @@ This doc helps bring Cursor AI (or a human) up to speed when switching machines 
 
 ## Current state
 
-- **Done:** Next.js 15 (App Router), dashboard with **six widgets** (Weather, Schedule, Dinners, Groceries, Budget, Projects), NextAuth 4 (Google OAuth + kiosk), Prisma + PostgreSQL, user preferences, SSE, Docker Compose, health API, admin user management.
+- **Done:** Next.js 15 (App Router), dashboard with **six widgets** (Weather, Schedule, Dinners, Groceries, Budget, Projects), NextAuth 4 (Google OAuth + kiosk), Prisma + PostgreSQL, user preferences, live updates over SSE (`/api/sse`, `lib/live-updates.ts`: phone edits to groceries, dinners, projects and budget refetch on the tablet without reload; single app process only), Docker Compose, health API, admin user management.
 - **Google sign-in (prod):** Working again after aligning NextAuth with reverse-proxy behavior: NextAuth v4 honors **`AUTH_TRUST_HOST`** for `X-Forwarded-*` origin (the old `trustHost` auth option was not valid in v4). **`useSecureCookies`** is set explicitly from `NEXTAUTH_URL` so PKCE/state/csrf and session cookies stay consistent on HTTPS. README, `.env.example`, `docker-compose.yml`, and `docs/CLOUDFLARE-TUNNEL.md` document this.
 - **Projects widget:** Kanban, completions views, drag-and-drop; Step labels/colors in Admin → Settings → Projects.
 - **Groceries / Dinners:** As in prior handoff (Send to Groceries, dedupe, Recent meals API, etc.).

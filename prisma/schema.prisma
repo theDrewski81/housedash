@@ -218,6 +218,7 @@ model BudgetIncome {
   frequencyType  String   @map("frequency_type") // 'monthly' | 'weekly'
   frequencyValue Int      @map("frequency_value") // x in "x/month" or "every x weeks"
   frequencyDays  Json     @map("frequency_days") // Array for monthly days or single day for weekly
+  anchorDate     DateTime? @map("anchor_date") @db.Date // weekly: a known payday to count "every x weeks" from
   userId         String   @map("user_id")
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt      DateTime @default(now()) @map("created_at")
