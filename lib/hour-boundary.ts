@@ -5,3 +5,10 @@ export function getMsUntilNextHour(now: Date = new Date()): number {
   const ms = next.getTime() - now.getTime();
   return ms > 0 ? ms : 60 * 60 * 1000;
 }
+
+/** Milliseconds from `now` until the next local midnight (DST-safe: uses calendar fields, not 24h math). */
+export function getMsUntilNextLocalMidnight(now: Date = new Date()): number {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+  const ms = next.getTime() - now.getTime();
+  return ms > 0 ? ms : 24 * 60 * 60 * 1000;
+}

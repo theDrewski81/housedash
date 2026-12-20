@@ -2,8 +2,9 @@
 
 import { useMemo, useState, useEffect, useCallback } from "react";
 import Widget from "@/components/ui/Widget";
-import { format, addDays, startOfDay, parseISO } from "date-fns";
+import { format, addDays, parseISO } from "date-fns";
 import { getClientTimeContext } from "@/lib/timezone-eval";
+import { useLocalToday } from "@/lib/hooks/useLocalToday";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   TrashIcon,
@@ -260,7 +261,8 @@ export default function DinnersWidget({
   const [removeFromRotationId, setRemoveFromRotationId] = useState<string | null>(null);
   const [selectedRecentDinner, setSelectedRecentDinner] = useState<Dinner | null>(null);
 
-  const today = useMemo(() => startOfDay(new Date()), []);
+  // Rolls over at local midnight so the 7-day window never goes stale on an open page.
+  const today = useLocalToday();
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -437,15 +439,25 @@ export default function DinnersWidget({
     },
   });
 
-  const getNextAvailableDate = (): string => {
+  /**
+   * First empty night in the 7-day window, or null when every night is planned.
+   * Never stack a second meal on a night: the plan shows one meal per night, so it would be hidden.
+   */
+  const getNextAvailableDate = (): string | null => {
     const firstEmpty = slots.findIndex((s) => s === null);
-    const idx = firstEmpty >= 0 ? firstEmpty : dates.length - 1;
-    return format(dates[idx], "yyyy-MM-dd");
+    return firstEmpty >= 0 ? format(dates[firstEmpty], "yyyy-MM-dd") : null;
   };
+  const weekIsFull = slots.every((s) => s !== null);
+  const weekFullNote = (
+    <p className="text-sm text-amber-300">
+      All 7 nights are planned. Remove or move a meal to free a night.
+    </p>
+  );
 
   const handleAddMeal = () => {
     if (!newMeal.mealName.trim()) return;
     const date = getNextAvailableDate();
+    if (!date) return;
     createMutation.mutate({
       mealName: newMeal.mealName.trim(),
       description: newMeal.description.trim() || undefined,
@@ -458,6 +470,7 @@ export default function DinnersWidget({
   const handleAddFromRotation = () => {
     if (!addToDinnerDialogItem) return;
     const date = getNextAvailableDate();
+    if (!date) return;
     createMutation.mutate({
       mealName: addToDinnerDialogItem.mealName,
       description: addToDinnerDialogItem.description ?? undefined,
@@ -778,6 +791,7 @@ export default function DinnersWidget({
   const handleAddBackFromRecent = () => {
     if (!selectedRecentDinner) return;
     const date = getNextAvailableDate();
+    if (!date) return;
     updateMutation.mutate(
       { id: selectedRecentDinner.id, data: { date } },
       {
@@ -910,11 +924,12 @@ export default function DinnersWidget({
             rows={3}
             className="w-full rounded bg-gray-600 px-3 py-2 text-sm resize-y min-h-[4rem]"
           />
+          {weekIsFull && weekFullNote}
           <button
             type="button"
             onClick={handleAddMeal}
             disabled={
-              !newMeal.mealName.trim() || createMutation.isPending
+              !newMeal.mealName.trim() || createMutation.isPending || weekIsFull
             }
             className="w-full rounded bg-green-600 px-3 py-2 text-sm hover:bg-green-700 disabled:opacity-50"
           >
@@ -997,6 +1012,7 @@ export default function DinnersWidget({
             <p className="text-gray-200">
               Add &quot;{addToDinnerDialogItem.mealName}&quot; to the dinner list?
             </p>
+            {weekIsFull && weekFullNote}
             <div className="flex gap-2 justify-end">
               <button
                 type="button"
@@ -1008,7 +1024,7 @@ export default function DinnersWidget({
               <button
                 type="button"
                 onClick={handleAddFromRotation}
-                disabled={createMutation.isPending}
+                disabled={createMutation.isPending || weekIsFull}
                 className="rounded bg-green-600 px-3 py-2 text-sm hover:bg-green-700 disabled:opacity-50"
               >
                 Add to Dinner List
@@ -1063,6 +1079,7 @@ export default function DinnersWidget({
             <p className="text-gray-200">
               &quot;{selectedRecentDinner.mealName}&quot;
             </p>
+            {weekIsFull && weekFullNote}
             <div className="flex gap-2 justify-end">
               <button
                 type="button"
@@ -1074,7 +1091,7 @@ export default function DinnersWidget({
               <button
                 type="button"
                 onClick={handleAddBackFromRecent}
-                disabled={updateMutation.isPending}
+                disabled={updateMutation.isPending || weekIsFull}
                 className="rounded bg-green-600 px-3 py-2 text-sm hover:bg-green-700 disabled:opacity-50"
               >
                 Add Back
