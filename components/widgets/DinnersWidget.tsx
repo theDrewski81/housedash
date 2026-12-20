@@ -38,6 +38,16 @@ interface RotationItem {
   id: string;
   mealName: string;
   description: string | null;
+  url: string | null;
+  ingredients: string | null;
+}
+
+/** The details a meal carries between the weekly plan, Recent and Rotation. */
+interface MealDetails {
+  mealName: string;
+  description?: string;
+  url?: string;
+  ingredients?: string;
 }
 
 function isValidHttpUrl(s: string): boolean {
@@ -377,7 +387,7 @@ export default function DinnersWidget({
   });
 
   const addToRotationMutation = useMutation({
-    mutationFn: async (body: { mealName: string; description?: string }) => {
+    mutationFn: async (body: MealDetails) => {
       const res = await fetch("/api/widgets/dinners/rotation", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -451,6 +461,8 @@ export default function DinnersWidget({
     createMutation.mutate({
       mealName: addToDinnerDialogItem.mealName,
       description: addToDinnerDialogItem.description ?? undefined,
+      url: addToDinnerDialogItem.url ?? undefined,
+      ingredients: addToDinnerDialogItem.ingredients ?? undefined,
       date,
     });
   };
@@ -562,6 +574,8 @@ export default function DinnersWidget({
       await addToRotationMutation.mutateAsync({
         mealName: editForm.mealName.trim(),
         description: editForm.description.trim() || undefined,
+        url: editForm.url.trim() || undefined,
+        ingredients: editForm.ingredients.trim() || undefined,
       });
       await queryClient.refetchQueries({ queryKey: ["dinners-rotation"] });
       setEditingId(null);
@@ -782,6 +796,8 @@ export default function DinnersWidget({
       await addToRotationMutation.mutateAsync({
         mealName: selectedRecentDinner.mealName,
         description: selectedRecentDinner.description ?? undefined,
+        url: selectedRecentDinner.url ?? undefined,
+        ingredients: selectedRecentDinner.ingredients ?? undefined,
       });
       setSelectedRecentDinner(null);
     } catch {

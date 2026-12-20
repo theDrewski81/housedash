@@ -18,6 +18,12 @@ function dedupeRotationByMealName<T extends { mealName: string }>(items: T[]): T
   });
 }
 
+function optionalText(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
 export async function GET() {
   try {
     const householdUserId = await getHouseholdUserId();
@@ -46,13 +52,37 @@ async function handlePOST(request: NextRequest) {
   try {
     const householdUserId = await getHouseholdUserId();
     const body = await request.json();
-    const item = await prisma.dinnerRotation.create({
-      data: {
+    const mealName = typeof body.mealName === "string" ? body.mealName.trim() : "";
+    if (!mealName) {
+      return NextResponse.json({ error: "Meal name is required" }, { status: 400 });
+    }
+    const details = {
+      description: optionalText(body.description),
+      url: optionalText(body.url),
+      ingredients: optionalText(body.ingredients),
+    };
+
+    // A meal already in the rotation (same name, any case) is updated with the
+    // new details instead of being added twice, so re-saving a meal refreshes it.
+    const existing = await prisma.dinnerRotation.findFirst({
+      where: {
         userId: householdUserId,
-        mealName: body.mealName,
-        description: body.description ?? null,
+        mealName: { equals: mealName, mode: "insensitive" },
       },
+      orderBy: { createdAt: "asc" },
     });
+    const item = existing
+      ? await prisma.dinnerRotation.update({
+          where: { id: existing.id },
+          data: {
+            ...(details.description !== null && { description: details.description }),
+            ...(details.url !== null && { url: details.url }),
+            ...(details.ingredients !== null && { ingredients: details.ingredients }),
+          },
+        })
+      : await prisma.dinnerRotation.create({
+          data: { userId: householdUserId, mealName, ...details },
+        });
     return NextResponse.json(item);
   } catch (error) {
     console.error("Dinner rotation API error:", error);

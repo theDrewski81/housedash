@@ -190,6 +190,8 @@ model DinnerRotation {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   mealName    String   @map("meal_name")
   description String?
+  url         String?
+  ingredients String?
   createdAt   DateTime @default(now()) @map("created_at")
 
   @@index([userId])
