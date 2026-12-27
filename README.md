@@ -6,7 +6,7 @@ Household dashboard: weather, schedule, dinners, groceries, and budget. Sign in 
 
 ## Prerequisites
 
-- Node 20+ (see lockfile)
+- Node 24 (matches the Docker image)
 - PostgreSQL (or use Docker for DB only)
 - Google OAuth credentials (for sign-in)
 - Optional: OpenWeatherMap key, Google Calendar API key, kiosk token (tablet)
@@ -48,7 +48,7 @@ docker compose --profile tools run --rm migrate
 docker compose up -d
 ```
 
-**Already migrated:** `docker compose up -d`. Set required env vars (e.g. in `.env` at repo root). App is on port 3000; DB on 5432.
+**Already migrated:** `docker compose up -d`. Set required env vars (e.g. in `.env` at repo root). App is on port 3000; the DB is on 5432, reachable only from the server itself.
 
 ## Scripts
 
@@ -122,4 +122,5 @@ docker compose run --rm --entrypoint sh migrate -c "npx prisma migrate resolve -
 
 ## Docs
 
+- [Maintenance](docs/MAINTENANCE.md) — scheduled updates, backups and restore for the containers, server and Proxmox host.
 - [Kiosk setup (tablet)](docs/KIOSK-SETUP.md) — `KIOSK_TOKEN`, link user, tablet vs phone behavior.

@@ -1,54 +1,36 @@
-# Stage 1: Dependencies
-FROM node:20-alpine AS deps
+# Every stage uses the same Debian-based Node image, so Prisma's engine sees the same OpenSSL
+# everywhere. The tag is a moving one: rebuilding with --pull picks up OS and Node security patches
+# (scripts/maintenance/app-maintenance.sh does this weekly).
+FROM node:24-trixie-slim AS base
 WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+# Prisma needs OpenSSL to pick and load its engine
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 
-# Install dependencies needed for native modules and Prisma (OpenSSL for migrate)
-RUN apk add --no-cache libc6-compat openssl
-
-# Copy package files
+# Stage 1: Dependencies
+FROM base AS deps
 COPY package.json package-lock.json ./
-
-# Install dependencies
 RUN npm ci
 
 # Stage 2: Builder
-FROM node:20-alpine AS builder
-WORKDIR /app
-
-# Copy dependencies from deps stage
+FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-
-# Generate Prisma Client
 RUN npx prisma generate
-
-# Build Next.js application
-ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-# Stage 2.5: Migrate (Debian base so Prisma schema engine runs reliably)
-FROM node:20-bookworm-slim AS migrator
-WORKDIR /app
-RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
-COPY package.json package-lock.json ./
-RUN npm ci
+# Stage 2.5: Migrate
+FROM deps AS migrator
 COPY prisma ./prisma
 ENV DATABASE_URL=""
 ENTRYPOINT ["npx", "prisma", "migrate", "deploy"]
 
-# Stage 3: Runner (Alpine 3.18 has openssl1.1-compat; 3.19+ dropped it)
-FROM node:20-alpine3.18 AS runner
-WORKDIR /app
-
-# Prisma query engine needs libssl.so.1.1
-RUN apk add --no-cache openssl1.1-compat
-
+# Stage 3: Runner
+FROM base AS runner
 ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
 
 # Create non-root user
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
+RUN groupadd --system --gid 1001 nodejs && useradd --system --uid 1001 --gid nodejs nextjs
 
 # Copy necessary files
 COPY --from=builder /app/public ./public
