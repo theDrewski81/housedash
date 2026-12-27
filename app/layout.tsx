@@ -22,6 +22,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: LIGHT_THEME.canvas,
+  // Reach the screen edges; the layout keeps clear of notches with env(safe-area-inset-*).
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

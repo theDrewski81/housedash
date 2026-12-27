@@ -79,7 +79,7 @@ function CalendarDot({ color }: { color?: string }) {
   );
 }
 
-/** One line: time, calendar color, title and, when it fits the view, the location. */
+/** Time, calendar color, title and, when it fits the view, the location. On phones the time goes below. */
 function EventRow({
   event,
   time,
@@ -91,17 +91,25 @@ function EventRow({
   isNow: boolean;
   showLocation?: boolean;
 }) {
+  const location = showLocation ? event.location : undefined;
   return (
-    <li className="flex min-h-[2.75rem] flex-wrap items-center gap-x-4 py-1 sm:flex-nowrap">
-      <span className="w-full shrink-0 text-lg leading-tight text-muted sm:w-[11.125rem]">{time}</span>
-      <CalendarDot color={event.color} />
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5">
-        <span className="min-w-0 break-words text-[1.3125rem] font-medium leading-snug">{event.summary}</span>
-        {isNow && <NowBadge />}
-        {showLocation && event.location && (
-          <span className="min-w-0 truncate text-[1.0625rem] text-muted">{event.location}</span>
-        )}
+    <li className="flex items-start gap-3 py-1.5 split:min-h-[2.75rem] split:items-center split:gap-4 split:py-1">
+      <span className="hidden w-[11.125rem] shrink-0 text-lg leading-tight text-muted split:block">{time}</span>
+      <span className="flex h-[1.625rem] items-center split:h-auto">
+        <CalendarDot color={event.color} />
       </span>
+      <div className="min-w-0 flex-1 split:flex split:flex-wrap split:items-center split:gap-x-3.5">
+        <div className="flex flex-wrap items-center gap-x-2.5 split:contents">
+          <span className="min-w-0 break-words text-[1.1875rem] font-medium leading-snug split:text-[1.3125rem]">
+            {event.summary}
+          </span>
+          {isNow && <NowBadge />}
+        </div>
+        {location && (
+          <span className="hidden min-w-0 truncate text-[1.0625rem] text-muted split:inline">{location}</span>
+        )}
+        <div className="text-base text-muted split:hidden">{location ? `${time} · ${location}` : time}</div>
+      </div>
     </li>
   );
 }
@@ -228,7 +236,7 @@ export default function ScheduleWidget({ isExpanded, onExpandToggle }: ScheduleW
           />
         ))}
         {overflowCount > 0 && (
-          <li className="text-lg text-muted sm:pl-[13.875rem]">Plus {overflowCount} more events</li>
+          <li className="pl-6 text-base text-muted split:pl-[13.875rem] split:text-lg">Plus {overflowCount} more events</li>
         )}
       </ul>
     );
@@ -271,12 +279,12 @@ export default function ScheduleWidget({ isExpanded, onExpandToggle }: ScheduleW
   const weeklyContent = !schedule ? null : visibleDays.length === 0 ? (
     <div className="text-lg text-muted">No events this week</div>
   ) : (
-    <div className="mt-2">
+    <div className="split:mt-2">
       {visibleDays.map((day) => (
-        <section key={day.date} className="border-t border-line py-2.5 sm:flex">
+        <section key={day.date} className="border-t border-line py-2.5 first:border-t-0 split:flex split:first:border-t">
           <h4
-            className={`shrink-0 text-[1.1875rem] font-semibold leading-[2.75rem] sm:w-[8.875rem] ${
-              day.date === todayKey ? "text-accent" : ""
+            className={`shrink-0 text-base font-semibold split:w-[8.875rem] split:text-[1.1875rem] split:leading-[2.75rem] ${
+              day.date === todayKey ? "text-accent" : "text-muted split:text-ink"
             }`}
           >
             {formatEventDate(day.date)}
@@ -301,7 +309,16 @@ export default function ScheduleWidget({ isExpanded, onExpandToggle }: ScheduleW
     <Widget
       name="Schedule"
       expandedTitle="This week"
-      expandedContent={weeklyContent}
+      expandedContent={status && !schedule ? <div className="split:hidden">{status}</div> : weeklyContent}
+      phone={{
+        tile: (
+          <div className="border-t border-line py-2.5">
+            <h2 className="sr-only">Schedule</h2>
+            {status ?? tile()}
+          </div>
+        ),
+        subtitle: "This week",
+      }}
       isExpanded={isExpanded}
       onExpandToggle={onExpandToggle}
     >

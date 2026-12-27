@@ -2,7 +2,9 @@
 
 import { useMemo, useState, useEffect, useCallback } from "react";
 import Dialog from "@/components/ui/Dialog";
-import Widget from "@/components/ui/Widget";
+import FormSheet from "@/components/ui/FormSheet";
+import Widget, { PhoneSummaryRow } from "@/components/ui/Widget";
+import { useIsPhone } from "@/lib/hooks/useIsPhone";
 import {
   format,
   parseISO,
@@ -13,7 +15,7 @@ import {
   differenceInYears,
 } from "date-fns";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
+import { ChevronRightIcon, TrashIcon } from "@heroicons/react/24/outline";
 import {
   DndContext,
   type DragEndEvent,
@@ -121,6 +123,16 @@ const CHART_TOOLTIP = {
   cursor: { fill: "rgb(var(--c-control))" },
 };
 
+/** Priority, creation date and owner. */
+function TodoDetails({ todo }: { todo: ProjectTodo }) {
+  return (
+    <span className="mt-1 block text-[0.9375rem] text-muted">
+      P{todo.priority} · {format(parseISO(todo.createdAt), "MMM d")}
+      {todo.ownerUserId ? ` · ${ownerSelectLabel(todo.ownerFirstName)}` : null}
+    </span>
+  );
+}
+
 function ProjectCard({
   todo,
   onDelete,
@@ -154,10 +166,7 @@ function ProjectCard({
         title="Double-click to edit"
       >
         <div className="break-words text-lg font-medium leading-tight">{todo.title}</div>
-        <div className="mt-1 text-[0.9375rem] text-muted">
-          P{todo.priority} · {format(parseISO(todo.createdAt), "MMM d")}
-          {todo.ownerUserId ? ` · ${ownerSelectLabel(todo.ownerFirstName)}` : null}
-        </div>
+        <TodoDetails todo={todo} />
       </div>
       <button
         type="button"
@@ -214,6 +223,49 @@ function DraggableProjectCard({
         isCollapsing={isCollapsing}
       />
     </div>
+  );
+}
+
+/** A todo on phones: tap to edit, with a button that moves it one column on instead of dragging. */
+function PhoneProjectCard({
+  todo,
+  nextColumn,
+  onMove,
+  onBeginEdit,
+}: {
+  todo: ProjectTodo;
+  nextColumn?: string;
+  onMove: () => void;
+  onBeginEdit: (todo: ProjectTodo) => void;
+}) {
+  return (
+    <li className="flex min-h-[4.375rem] items-center rounded-[0.875rem] bg-control pr-2">
+      <span
+        className="my-2.5 ml-2 w-[0.3125rem] shrink-0 self-stretch rounded-full"
+        style={{ backgroundColor: (todo.ownerUserId && todo.ownerAccentColor) || undefined }}
+        aria-hidden
+      />
+      <button
+        type="button"
+        onClick={() => onBeginEdit(todo)}
+        className="min-w-0 flex-1 self-stretch px-2.5 py-2.5 text-left"
+        aria-label={`Edit ${todo.title}`}
+      >
+        <span className="block break-words text-lg font-medium leading-tight">{todo.title}</span>
+        <TodoDetails todo={todo} />
+      </button>
+      {nextColumn && (
+        <button
+          type="button"
+          onClick={onMove}
+          className="btn btn-raised h-11 max-w-[8.5rem] gap-1 pl-3.5 pr-2.5"
+          aria-label={`Move ${todo.title} to ${nextColumn}`}
+        >
+          <span className="truncate">{nextColumn}</span>
+          <ChevronRightIcon className="h-4 w-4 shrink-0 stroke-2" />
+        </button>
+      )}
+    </li>
   );
 }
 
@@ -286,6 +338,9 @@ export default function ProjectsWidget({
   onExpandToggle,
 }: ProjectsWidgetProps = {}) {
   const queryClient = useQueryClient();
+  const isPhone = useIsPhone();
+  const [showFilters, setShowFilters] = useState(false);
+  const [phoneColumnId, setPhoneColumnId] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [view, setView] = useState<"kanban" | "completions">("kanban");
   const [completionsTab, setCompletionsTab] = useState<"list" | "priority" | "time">("list");
@@ -587,10 +642,68 @@ export default function ProjectsWidget({
     };
   }, [completions]);
 
+  /** The first column holds todos nobody has started, so the summary and phone tabs call it Projects. */
+  const columnName = (col: { id: string; label: string }) =>
+    col.id === "NOT_READY" ? "Projects" : col.label;
+
+  const phoneColumnIndex = Math.max(0, columns.findIndex((col) => col.id === phoneColumnId));
+  const phoneColumn = columns[phoneColumnIndex];
+  const phoneNextColumn = columns[phoneColumnIndex + 1];
+  const phoneTodos = todosByStatus[phoneColumn.id] ?? [];
+
+  /** One column at a time: four side by side don't fit a phone, and neither does dragging between them. */
+  const phoneBoard = (
+    <div>
+      <div className="flex" role="group" aria-label="Kanban columns">
+        {columns.map((col, i) => (
+          <button
+            key={col.id}
+            type="button"
+            onClick={() => setPhoneColumnId(col.id)}
+            aria-pressed={i === phoneColumnIndex}
+            className={`min-w-0 flex-1 border-b-[3px] px-1 pb-2 ${
+              i === phoneColumnIndex ? "border-accent" : "border-line text-muted"
+            }`}
+          >
+            <span className="block text-[1.1875rem] font-semibold">{todosByStatus[col.id]?.length ?? 0}</span>
+            <span className="block truncate text-[0.9375rem] font-semibold">{columnName(col)}</span>
+          </button>
+        ))}
+      </div>
+      {phoneTodos.length === 0 ? (
+        <p className="mt-5 text-lg text-muted">
+          {phoneColumn.id === "COMPLETE" ? "Finished todos move to Completions." : "Nothing here."}
+        </p>
+      ) : (
+        <ul className="mt-4 space-y-2.5">
+          {phoneTodos.map((todo) => (
+            <PhoneProjectCard
+              key={todo.id}
+              todo={todo}
+              nextColumn={phoneNextColumn?.label}
+              onMove={() =>
+                updateMutation.mutate({
+                  id: todo.id,
+                  data: { status: phoneNextColumn.id as ProjectTodoStatus },
+                })
+              }
+              onBeginEdit={beginEditTodo}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+
   const kanbanContent = (
     <>
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2" role="group" aria-label="Kanban filters">
+    <div className="split:space-y-5">
+      <div
+        className={`mb-4 flex-wrap items-center gap-x-5 gap-y-2 split:mb-0 split:flex ${showFilters ? "flex" : "hidden"}`}
+       
+        role="group"
+        aria-label="Kanban filters"
+      >
         <label className="flex items-center gap-2.5 text-[1.0625rem] text-muted">
           Priority
           <select
@@ -628,14 +741,14 @@ export default function ProjectsWidget({
           type="button"
           onClick={clearKanbanFilters}
           disabled={!kanbanFiltersActive}
-          className="btn btn-text"
+          className="btn btn-text -ml-4 split:ml-0"
         >
           Clear filters
         </button>
       </div>
 
       {showAddForm && (
-        <div className="form-panel">
+        <FormSheet title="Add a todo" onClose={() => setShowAddForm(false)}>
           <input
             type="text"
             placeholder="Project (title)"
@@ -710,11 +823,13 @@ export default function ProjectsWidget({
           >
             Add
           </button>
-        </div>
+        </FormSheet>
       )}
 
       {isLoading ? (
         <div className="text-lg text-muted">Loading...</div>
+      ) : isPhone ? (
+        phoneBoard
       ) : (
         <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
           <div className="flex gap-3.5 overflow-x-auto pb-2">
@@ -746,7 +861,7 @@ export default function ProjectsWidget({
           }
           className="field"
           aria-label="Todo title"
-          autoFocus
+          autoFocus={!isPhone}
         />
         <div className="flex flex-wrap gap-4">
           <label className="flex items-center gap-2.5 text-[1.0625rem]">
@@ -805,6 +920,17 @@ export default function ProjectsWidget({
           </label>
         </div>
         <div className="flex justify-end gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              deleteMutation.mutate(editingTodo.id);
+              setEditingTodo(null);
+            }}
+            className="btn-icon -ml-3 mr-auto text-danger split:hidden"
+            aria-label={`Delete ${editingTodo.title}`}
+          >
+            <TrashIcon className="h-[1.375rem] w-[1.375rem]" />
+          </button>
           <button
             type="button"
             onClick={() => setEditingTodo(null)}
@@ -956,18 +1082,18 @@ export default function ProjectsWidget({
 
   const kanbanActions = (
     <>
-      <button type="button" onClick={() => setView("completions")} className="btn btn-secondary">
-        View Completions
+      <button
+        type="button"
+        onClick={() => setShowFilters(!showFilters)}
+        aria-expanded={showFilters}
+        className={`btn split:hidden ${kanbanFiltersActive ? "bg-ink text-canvas" : "btn-secondary"}`}
+      >
+        Filter
       </button>
-      <button type="button" onClick={() => setShowAddForm(!showAddForm)} className="btn btn-primary">
-        {showAddForm ? (
-          "Cancel"
-        ) : (
-          <>
-            <PlusIcon className="h-5 w-5 stroke-2" />
-            Add Todo
-          </>
-        )}
+      <button type="button" onClick={() => setView("completions")} className="btn btn-secondary">
+        <span>
+          <span className="hidden split:inline">View </span>Completions
+        </span>
       </button>
     </>
   );
@@ -976,6 +1102,8 @@ export default function ProjectsWidget({
       Back to kanban
     </button>
   );
+
+  const startedColumns = columns.filter((col) => col.id !== "NOT_READY" && col.id !== "COMPLETE");
 
   const summary = (
     <dl>
@@ -989,7 +1117,7 @@ export default function ProjectsWidget({
             }`}
           >
             <dt className="min-w-0 truncate text-muted">
-              {col.id === "NOT_READY" ? "Projects" : col.label}
+              {columnName(col)}
             </dt>
             <dd className={`font-medium tabular-nums ${isExpanded ? "text-3xl" : "text-[1.625rem]"}`}>
               {counts[col.id] ?? 0}
@@ -1005,6 +1133,25 @@ export default function ProjectsWidget({
       expandedTitle={view === "completions" ? "Completions" : "Kanban"}
       expandedActions={view === "completions" ? completionsActions : kanbanActions}
       expandedContent={view === "completions" ? completionsContent : kanbanContent}
+      addAction={
+        view === "kanban"
+          ? { label: "Add Todo", isOpen: showAddForm, onToggle: () => setShowAddForm(!showAddForm) }
+          : undefined
+      }
+      phone={{
+        tile: (
+          <PhoneSummaryRow
+            name="Projects"
+            detail={startedColumns.map((col) => `${counts[col.id] ?? 0} in ${col.label}`).join(" · ")}
+            value={counts.NOT_READY ?? 0}
+          />
+        ),
+        title: view === "completions" ? "Completions" : "Projects",
+        subtitle:
+          view === "completions"
+            ? undefined
+            : `${startedColumns.reduce((sum, col) => sum + (counts[col.id] ?? 0), 0)} under way`,
+      }}
       isExpanded={isExpanded}
       onExpandToggle={onExpandToggle}
     >

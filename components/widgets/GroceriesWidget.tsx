@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
-import Widget from "@/components/ui/Widget";
+import { TrashIcon } from "@heroicons/react/24/outline";
+import FormSheet from "@/components/ui/FormSheet";
+import Widget, { PhoneSummaryRow } from "@/components/ui/Widget";
+import { useIsPhone } from "@/lib/hooks/useIsPhone";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 interface Grocery {
@@ -20,6 +22,7 @@ interface GroceriesWidgetProps {
 
 export default function GroceriesWidget({ isExpanded, onExpandToggle }: GroceriesWidgetProps = {}) {
   const queryClient = useQueryClient();
+  const isPhone = useIsPhone();
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({
@@ -99,6 +102,8 @@ export default function GroceriesWidget({ isExpanded, onExpandToggle }: Grocerie
     return acc;
   }, {} as Record<string, Grocery[]>);
 
+  const remainingLabel = `${incompleteCount === 1 ? "item" : "items"} remaining`;
+
   const currentContent = (
     <>
       <div
@@ -109,7 +114,7 @@ export default function GroceriesWidget({ isExpanded, onExpandToggle }: Grocerie
         {incompleteCount}
       </div>
       <div className="mt-1.5 text-[1.0625rem] text-muted">
-        {incompleteCount === 1 ? "item" : "items"} remaining
+        {remainingLabel}
       </div>
     </>
   );
@@ -117,10 +122,69 @@ export default function GroceriesWidget({ isExpanded, onExpandToggle }: Grocerie
   const chipClass = (isSelected: boolean) =>
     `btn ${isSelected ? "bg-ink text-canvas" : "btn-secondary"}`;
 
+  const editingItem = groceries.find((g) => g.id === editingId);
+  const editFields = (item: Grocery) => (
+    <>
+      <input
+        type="text"
+        placeholder="Item name"
+        value={editForm.itemName}
+        onChange={(e) => setEditForm((f) => ({ ...f, itemName: e.target.value }))}
+        className="field"
+      />
+      <input
+        type="text"
+        placeholder="Category"
+        value={editForm.category}
+        onChange={(e) => setEditForm((f) => ({ ...f, category: e.target.value }))}
+        className="field"
+      />
+      <input
+        type="text"
+        placeholder="Quantity (optional)"
+        value={editForm.quantity}
+        onChange={(e) => setEditForm((f) => ({ ...f, quantity: e.target.value }))}
+        className="field"
+      />
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            updateMutation.mutate(
+              {
+                id: item.id,
+                data: {
+                  itemName: editForm.itemName.trim(),
+                  category: editForm.category.trim() || "Other",
+                  quantity: editForm.quantity.trim() || null,
+                },
+              },
+              { onSuccess: () => setEditingId(null) }
+            );
+          }}
+          disabled={!editForm.itemName.trim() || updateMutation.isPending}
+          className="btn btn-primary"
+        >
+          Save
+        </button>
+        <button type="button" onClick={() => setEditingId(null)} className="btn btn-raised">
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={() => deleteMutation.mutate(item.id)}
+          className="btn btn-danger"
+        >
+          Delete
+        </button>
+      </div>
+    </>
+  );
+
   const expandedContent = (
-    <div className="space-y-6">
+    <div className="space-y-5 split:space-y-6">
       {showAddForm && (
-        <div className="form-panel">
+        <FormSheet title="Add an item" onClose={() => setShowAddForm(false)}>
           <input
             type="text"
             placeholder="Item name"
@@ -150,7 +214,7 @@ export default function GroceriesWidget({ isExpanded, onExpandToggle }: Grocerie
           >
             Add
           </button>
-        </div>
+        </FormSheet>
       )}
 
       {isLoading ? (
@@ -159,7 +223,7 @@ export default function GroceriesWidget({ isExpanded, onExpandToggle }: Grocerie
         <div className="text-lg text-muted">No items in list</div>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2.5">
+          <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 split:mx-0 split:flex-wrap split:gap-2.5 split:overflow-visible split:px-0">
             <button
               type="button"
               onClick={() => setSelectedCategory(null)}
@@ -181,69 +245,17 @@ export default function GroceriesWidget({ isExpanded, onExpandToggle }: Grocerie
             ))}
           </div>
 
-          <div className="gap-10 md:columns-2">
+          <div className="gap-10 split:columns-2">
             {Object.entries(groupedGroceries)
               .filter(([cat]) => !selectedCategory || cat === selectedCategory)
               .map(([category, items]) => (
-                <section key={category} className="break-inside-avoid pb-8">
-                  <h4 className="mb-2 text-lg font-semibold text-muted">{category}</h4>
+                <section key={category} className="break-inside-avoid pb-5 split:pb-8">
+                  <h4 className="mb-1.5 text-base font-semibold text-muted split:mb-2 split:text-lg">{category}</h4>
                   <ul>
                     {items.map((item) =>
-                      editingId === item.id ? (
-                        <li key={item.id} className="form-panel my-2">
-                          <input
-                            type="text"
-                            placeholder="Item name"
-                            value={editForm.itemName}
-                            onChange={(e) => setEditForm((f) => ({ ...f, itemName: e.target.value }))}
-                            className="field"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Category"
-                            value={editForm.category}
-                            onChange={(e) => setEditForm((f) => ({ ...f, category: e.target.value }))}
-                            className="field"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Quantity (optional)"
-                            value={editForm.quantity}
-                            onChange={(e) => setEditForm((f) => ({ ...f, quantity: e.target.value }))}
-                            className="field"
-                          />
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                updateMutation.mutate(
-                                  {
-                                    id: item.id,
-                                    data: {
-                                      itemName: editForm.itemName.trim(),
-                                      category: editForm.category.trim() || "Other",
-                                      quantity: editForm.quantity.trim() || null,
-                                    },
-                                  },
-                                  { onSuccess: () => setEditingId(null) }
-                                );
-                              }}
-                              disabled={!editForm.itemName.trim() || updateMutation.isPending}
-                              className="btn btn-primary"
-                            >
-                              Save
-                            </button>
-                            <button type="button" onClick={() => setEditingId(null)} className="btn btn-raised">
-                              Cancel
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => deleteMutation.mutate(item.id)}
-                              className="btn btn-danger"
-                            >
-                              Delete
-                            </button>
-                          </div>
+                      editingId === item.id && !isPhone ? (
+                        <li key={item.id} className="my-2">
+                          <div className="form-panel">{editFields(item)}</div>
                         </li>
                       ) : (
                         <li key={item.id} className="flex min-h-12 items-center border-t border-line">
@@ -271,7 +283,7 @@ export default function GroceriesWidget({ isExpanded, onExpandToggle }: Grocerie
                             }}
                           >
                             <span
-                              className={`min-w-0 break-words text-xl font-medium ${
+                              className={`min-w-0 flex-1 break-words text-[1.1875rem] font-medium split:flex-none split:text-xl ${
                                 item.isComplete ? "text-muted line-through" : ""
                               }`}
                             >
@@ -284,7 +296,7 @@ export default function GroceriesWidget({ isExpanded, onExpandToggle }: Grocerie
                           <button
                             type="button"
                             onClick={() => deleteMutation.mutate(item.id)}
-                            className="btn-icon -mr-3 hover:text-danger"
+                            className="btn-icon -mr-3 hidden hover:text-danger split:inline-flex"
                             aria-label={`Delete ${item.itemName}`}
                           >
                             <TrashIcon className="h-[1.375rem] w-[1.375rem]" />
@@ -298,6 +310,12 @@ export default function GroceriesWidget({ isExpanded, onExpandToggle }: Grocerie
           </div>
         </>
       )}
+
+      {isPhone && editingItem && (
+        <FormSheet title="Edit item" onClose={() => setEditingId(null)}>
+          {editFields(editingItem)}
+        </FormSheet>
+      )}
     </div>
   );
 
@@ -305,19 +323,12 @@ export default function GroceriesWidget({ isExpanded, onExpandToggle }: Grocerie
     <Widget
       name="Groceries"
       expandedTitle="Grocery List"
-      expandedActions={
-        <button type="button" onClick={() => setShowAddForm(!showAddForm)} className="btn btn-primary">
-          {showAddForm ? (
-            "Cancel"
-          ) : (
-            <>
-              <PlusIcon className="h-5 w-5 stroke-2" />
-              Add Item
-            </>
-          )}
-        </button>
-      }
+      addAction={{ label: "Add Item", isOpen: showAddForm, onToggle: () => setShowAddForm(!showAddForm) }}
       expandedContent={expandedContent}
+      phone={{
+        tile: <PhoneSummaryRow name="Groceries" detail={remainingLabel} value={incompleteCount} />,
+        subtitle: `${incompleteCount} ${remainingLabel}`,
+      }}
       isExpanded={isExpanded}
       onExpandToggle={onExpandToggle}
     >

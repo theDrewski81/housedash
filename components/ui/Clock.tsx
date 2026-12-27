@@ -28,6 +28,12 @@ function useCurrentMinute(): Date | null {
   return now;
 }
 
+/** Today's date alone, for phones, which already show the time. */
+export function CurrentDate() {
+  const now = useCurrentMinute();
+  return <>{now ? format(now, "EEEE, MMMM d") : "\u00a0"}</>;
+}
+
 export default function Clock({ size }: { size: "large" | "small" }) {
   const now = useCurrentMinute();
   const isLarge = size === "large";
