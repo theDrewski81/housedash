@@ -29,6 +29,19 @@
   }
 }
 
+/*
+ * iOS 26 opens an installed app's page one status bar too short, leaving a gap under the tab bar
+ * until the page is as tall as the screen (WebKit bug 301108). So make it that tall from the start.
+ * The 100lvh cap keeps short pages from scrolling. Only iOS supports -webkit-touch-callout.
+ */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    html {
+      min-height: min(100lvh, calc(100% + env(safe-area-inset-top)));
+    }
+  }
+}
+
 body {
   color: rgb(var(--c-ink));
   background: rgb(var(--c-canvas));
