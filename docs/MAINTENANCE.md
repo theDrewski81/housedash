@@ -1,6 +1,6 @@
 # Maintenance
 
-housedash runs in Docker, inside a Linux container (LXC), on a Proxmox host. Each layer gets its own updates, and only the ones that can be undone automatically run without a person.
+housedash runs in Docker, inside a Linux container (LXC), on a Proxmox host, which can be one node of a cluster. Each layer gets its own updates, and only the ones that can be undone automatically run without a person.
 
 | Layer | What happens | When | Who |
 |---|---|---|---|
@@ -8,10 +8,12 @@ housedash runs in Docker, inside a Linux container (LXC), on a Proxmox host. Eac
 | Containers (Node, Debian, Postgres 16) | Database backup, rebuild on patched images, health check, automatic rollback | Weekly (Sunday 04:00) | Automatic |
 | LXC security updates | `unattended-upgrades` | Daily | Automatic |
 | Docker engine and other LXC packages | Listed in the weekly report | Monthly | By hand |
-| Proxmox backup of the LXC | Scheduled backup job | Weekly (Sunday 02:00) | Automatic |
-| Proxmox host | Update, then restart if there is a new kernel | Monthly | By hand |
+| Proxmox backup of every guest | Scheduled backup job | Weekly (Sunday 02:00) | Automatic |
+| Every Proxmox host | One node at a time: update, then restart if there is a new kernel | Monthly | By hand |
 
-The Docker engine and the Proxmox host stay manual on purpose. A runc security update in late 2025 [stopped Docker containers from starting inside Proxmox LXCs](https://forum.proxmox.com/threads/cve-2025-52881-breaks-docker-lxc-containers.175827/), and a host problem takes every guest down with it.
+The Docker engine and the Proxmox host stay manual on purpose. A runc security update in late 2025 [stopped Docker containers from starting inside Proxmox LXCs](https://forum.proxmox.com/threads/cve-2025-52881-breaks-docker-lxc-containers.175827/), and a host problem takes every guest on it down.
+
+**Not covered:** updates inside your other LXCs and VMs. The scripts here only maintain the LXC that runs housedash. The Proxmox steps cover every node, and back up every guest.
 
 ## Set up the LXC (once)
 
@@ -41,19 +43,21 @@ To choose another time, run the installer again, for example `sudo MAINTENANCE_S
 
 It builds whatever code is checked out on the server. It never pulls code or applies migrations; `scripts/deploy-with-migrate.sh` does that.
 
-## Set up the Proxmox host (once)
+## Set up Proxmox (once)
 
-1. **Weekly backup.** In the web interface, go to Datacenter → Backup → Add. Choose the housedash LXC, Sunday 02:00, and a retention such as "keep last 4". Store it on a different disk from the one the LXC runs on.
-2. **Update notices.** Without a subscription, Proxmox may not announce updates. Run this in the host's shell to turn the notices on:
+Steps 1 and 2 apply to the whole cluster, so do them once from any node. Check step 3 on every node.
+
+1. **Weekly backup.** In the web interface, go to Datacenter → Backup → Add. Leave Node on "All", set Selection mode to "All" so that new guests are included, choose Sunday 02:00, and set a retention such as "keep last 4". The storage must be reachable from every node; if it isn't, make one job per node. Use a different disk from the ones the guests run on. If the job is still running at 04:00, move the housedash run later.
+2. **Update notices.** Without a subscription, Proxmox may not announce updates. Run this in any node's shell:
    ```bash
    pvesh set /cluster/options --notify package-updates=always
    ```
    They go to the targets under Datacenter → Notifications. Use the Test button there to check that one arrives.
-3. **Package source.** Without a subscription, the host needs the `pve-no-subscription` repository, or it gets no Proxmox updates. Check under your node → Updates → Repositories.
+3. **Package source.** Without a subscription, each node needs the `pve-no-subscription` repository, or it gets no Proxmox updates. Check under each node → Updates → Repositories.
 
 ## Monthly routine (by hand)
 
-Do the LXC first, then the host.
+Do the LXC first, then the Proxmox nodes.
 
 **1. LXC.** Take a snapshot or run the backup job, then:
 
@@ -64,15 +68,26 @@ docker compose ps        # from the repo root: both containers should be "health
 
 If containers don't start after a Docker update, roll back the snapshot and try again after the next Proxmox update.
 
-**2. Proxmox host.** Check that last night's backup succeeded, then in the host's shell:
+**2. Proxmox nodes.** Check that the last backup succeeded. Then update every node in the same session, **one at a time**, and leave the one that runs housedash until last, so that a bad update shows up elsewhere first. On each node:
 
-```bash
-apt update && apt dist-upgrade
-```
+1. Check that the cluster is healthy. It should say `Quorate: Yes` and list every node:
+   ```bash
+   pvecm status
+   ```
+2. If the node's guests can't be down for a few minutes, migrate them to another node. VMs can move while running; LXCs restart when they move. Otherwise leave them, and they'll stop and start with the node.
+3. Update:
+   ```bash
+   apt update && apt dist-upgrade
+   ```
+   Always use `dist-upgrade` on Proxmox, never plain `apt upgrade`.
+4. If a new kernel was installed, restart the node. All its LXCs share its kernel, so this is also how they get kernel fixes.
+5. Wait until `pvecm status` lists every node again and the guests are back before you start the next node.
 
-Always use `dist-upgrade` on Proxmox, never plain `apt upgrade`. If a new kernel was installed, restart the host when a few minutes of downtime is fine. Set the LXC to "Start at boot" so that the dashboard comes back by itself.
+A cluster needs more than half of its nodes online. With four nodes that means three, so having two down at once makes it read-only: running guests carry on, but you can't start or change any. If you use high availability (HA) or Ceph, follow their own maintenance steps too.
 
-**Major Proxmox versions** are a separate job. Proxmox VE 8 stopped getting security updates in August 2026, so a host on 8 should move to 9 with the [official guide](https://pve.proxmox.com/wiki/Upgrade_from_8_to_9).
+Set the guests you rely on to "Start at boot".
+
+**Major Proxmox versions** are a separate job. Proxmox VE 8 stopped getting security updates in August 2026, so any node still on 8 should move to 9, one node at a time, with the [official guide](https://pve.proxmox.com/wiki/Upgrade_from_8_to_9).
 
 ## Restore a database backup
 
