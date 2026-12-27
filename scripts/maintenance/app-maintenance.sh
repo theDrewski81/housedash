@@ -117,13 +117,18 @@ check_disk() {
   fi
 }
 
-# Healthy = the container's own health check passes, and that check queries the database.
+# Asks the app directly, because Docker's own health status can be up to 90 seconds old and would
+# still say "healthy" if only the database was replaced. /api/health queries the database.
+app_answers() {
+  docker compose exec -T app node -e \
+    'fetch("http://127.0.0.1:3000/api/health", { signal: AbortSignal.timeout(5000) }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))' \
+    >/dev/null 2>&1
+}
+
 wait_healthy() {
-  local deadline=$((SECONDS + HEALTH_TIMEOUT)) status
+  local deadline=$((SECONDS + HEALTH_TIMEOUT))
   while ((SECONDS < deadline)); do
-    status="$(docker inspect -f '{{.State.Health.Status}}' housedash-app 2>/dev/null || true)"
-    [[ "$status" == "healthy" ]] && return 0
-    [[ "$status" == "unhealthy" ]] && return 1
+    app_answers && return 0
     sleep 3
   done
   return 1
