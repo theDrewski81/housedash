@@ -10,7 +10,9 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      # Only this machine can connect. The app uses the Docker network and doesn't need this port.
+      # Set POSTGRES_BIND=0.0.0.0 to open it to the network; set a strong POSTGRES_PASSWORD first.
+      - "${POSTGRES_BIND:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
       interval: 10s
@@ -53,6 +55,7 @@ services:
       # v4 uses this env (not authOptions.trustHost) to build origin from X-Forwarded-*; only if your proxy sets them correctly
       AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-}
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+      NEXTAUTH_DEBUG: ${NEXTAUTH_DEBUG:-}
       
       # Google OAuth
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}

@@ -1,0 +1,11 @@
+# Kept out of the image build. .env files matter most: Next.js copies them into the image,
+# and the running app gets its settings from docker-compose.yml instead.
+.env
+.env.*
+.git
+.github
+.cursor
+.next
+node_modules
+*.log
+docs

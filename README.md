@@ -48,7 +48,7 @@ docker compose --profile tools run --rm migrate
 docker compose up -d
 ```
 
-**Already migrated:** `docker compose up -d`. Set required env vars (e.g. in `.env` at repo root). App is on port 3000; DB on 5432.
+**Already migrated:** `docker compose up -d`. Set required env vars (e.g. in `.env` at repo root). App is on port 3000; the DB is on 5432, reachable only from the server itself.
 
 ## Scripts
 

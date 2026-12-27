@@ -30,7 +30,11 @@ sudo systemctl start housedash-maintenance.service
 sudo journalctl -u housedash-maintenance.service -n 40 --no-pager
 ```
 
-To choose another time, run the installer again, for example `sudo MAINTENANCE_SCHEDULE="Sat 03:30" bash scripts/maintenance/install.sh`. The time is the server's own; check it with `timedatectl`.
+The time is the server's own, which is often UTC (check with `timedatectl`). To use your time zone or another time, add it when you run the installer:
+
+```bash
+sudo MAINTENANCE_SCHEDULE="Sun 04:00 America/Los_Angeles" bash scripts/maintenance/install.sh
+```
 
 **Phone notifications (optional).** Install the [ntfy](https://ntfy.sh) app, subscribe to a long random topic name, and set `NOTIFY_URL` in `/etc/housedash-maintenance.env`. Anyone who knows the topic name can read the reports, so treat it like a password.
 
