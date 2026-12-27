@@ -176,9 +176,10 @@ update_containers() {
 }
 
 clean_up() {
-  STEP="removing old images"
+  STEP="removing old images and build cache"
   docker image prune -f >/dev/null
-  docker builder prune -f --filter until=336h >/dev/null
+  # Capped by size, not age: a week of frequent deploys can leave tens of GB of recent cache
+  docker builder prune -f --max-used-space 10GB >/dev/null
 }
 
 report_system() {
