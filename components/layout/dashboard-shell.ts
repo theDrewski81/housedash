@@ -2,8 +2,21 @@
 
 import { type ReactNode, createContext, useContext } from "react";
 
-/** The page header, built by DashboardLayout and placed inside the dashboard's content column. */
-export const DashboardHeaderContext = createContext<ReactNode>(null);
+interface DashboardHeader {
+  /** Page header, placed inside the dashboard's content column. */
+  header: ReactNode;
+  /** Menu button with settings and sign out, which replaces the header on phones. */
+  accountMenu: ReactNode;
+  /** Tip for browsers signed in as the kiosk. Already part of `header`. */
+  installHint: ReactNode;
+}
+
+/** Built by DashboardLayout. */
+export const DashboardHeaderContext = createContext<DashboardHeader>({
+  header: null,
+  accountMenu: null,
+  installHint: null,
+});
 export const useDashboardHeader = () => useContext(DashboardHeaderContext);
 
 interface WidgetNavigation {

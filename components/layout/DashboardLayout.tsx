@@ -7,6 +7,7 @@ import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import type { AppSession } from "@/lib/session";
 import { isAdministrationRole } from "@/lib/user-roles";
+import AccountMenu from "@/components/layout/AccountMenu";
 import HourlyPageRefresh from "@/components/layout/HourlyPageRefresh";
 import LiveUpdates from "@/components/layout/LiveUpdates";
 import { DashboardHeaderContext } from "@/components/layout/dashboard-shell";
@@ -71,6 +72,25 @@ export default function DashboardLayout({ children, session: sessionProp }: Dash
     }
   };
 
+  const installHint = showKioskInstallHint ? (
+    <div className="mb-3 flex items-center justify-between gap-4 rounded-xl bg-accent/10 px-4 py-2 text-base text-accent">
+      <p>
+        For full-screen kiosk (no browser bar): add this app to your home screen, then open it from there.
+      </p>
+      <button
+        type="button"
+        onClick={() => setKioskHintDismissed(true)}
+        className="h-10 shrink-0 font-semibold hover:text-accent/80"
+      >
+        Dismiss
+      </button>
+    </div>
+  ) : null;
+
+  const accountMenu = (
+    <AccountMenu userName={session.user?.name} showSettings={isAdmin} onSignOut={handleSignOut} />
+  );
+
   const header = (
     <>
       <header className="flex h-12 items-center justify-between gap-4 text-base">
@@ -104,31 +124,20 @@ export default function DashboardLayout({ children, session: sessionProp }: Dash
           </button>
         </div>
       </header>
-      {showKioskInstallHint && (
-        <div className="mb-3 flex items-center justify-between gap-4 rounded-xl bg-accent/10 px-4 py-2 text-base text-accent">
-          <p>
-            For full-screen kiosk (no browser bar): add this app to your home screen, then open it from there.
-          </p>
-          <button
-            type="button"
-            onClick={() => setKioskHintDismissed(true)}
-            className="h-10 shrink-0 font-semibold hover:text-accent/80"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
+      {installHint}
     </>
   );
 
   return (
-    <DashboardHeaderContext.Provider value={header}>
+    <DashboardHeaderContext.Provider value={{ header, accountMenu, installHint }}>
       <HourlyPageRefresh />
       <LiveUpdates />
       {isOnSettings ? (
-        <div className="min-h-screen-safe mx-auto max-w-6xl px-5 pb-10 pt-3.5 sm:px-9">
-          {header}
-          <main className="mt-4">{children}</main>
+        <div className="safe-area">
+          <div className="min-h-screen-safe mx-auto max-w-6xl px-5 pb-10 pt-3.5 sm:px-9">
+            {header}
+            <main className="mt-4">{children}</main>
+          </div>
         </div>
       ) : (
         children

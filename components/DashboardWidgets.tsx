@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import Clock from "@/components/ui/Clock";
+import Clock, { CurrentDate } from "@/components/ui/Clock";
+import PhoneTabs from "@/components/layout/PhoneTabs";
 import { WidgetNavigationContext, useDashboardHeader } from "@/components/layout/dashboard-shell";
 import WeatherWidget from "@/components/widgets/WeatherWidget";
 import ScheduleWidget from "@/components/widgets/ScheduleWidget";
@@ -9,6 +10,7 @@ import DinnersWidget from "@/components/widgets/DinnersWidget";
 import GroceriesWidget from "@/components/widgets/GroceriesWidget";
 import BudgetWidget from "@/components/widgets/BudgetWidget";
 import ProjectsWidget from "@/components/widgets/ProjectsWidget";
+import { useIsPhone } from "@/lib/hooks/useIsPhone";
 
 /** Order when moving between opened widgets. */
 const WIDGETS = {
@@ -34,23 +36,56 @@ function handlesSidewaysTouch(target: Element, container: Element): boolean {
   return false;
 }
 
-const LAYOUT_CLASS = "flex min-h-screen-safe flex-col bg-canvas split:h-screen-safe split:flex-row";
+const LAYOUT_CLASS =
+  "flex min-h-screen-safe flex-col bg-canvas split:safe-area split:h-screen-safe split:flex-row";
+
+/** The widget named in the address, e.g. /dashboard#dinners. Only phones put one there. */
+function widgetInAddress(): WidgetId | null {
+  const id = window.location.hash.slice(1) as WidgetId;
+  return WIDGET_IDS.includes(id) ? id : null;
+}
 
 export default function DashboardWidgets() {
-  const header = useDashboardHeader();
+  const { header, accountMenu, installHint } = useDashboardHeader();
+  const isPhone = useIsPhone();
   const [expanded, setExpanded] = useState<WidgetId | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 
-  const move = useCallback(
-    (step: number) =>
-      setExpanded((id) =>
-        id === null
-          ? null
-          : WIDGET_IDS[(WIDGET_IDS.indexOf(id) + step + WIDGET_IDS.length) % WIDGET_IDS.length]
-      ),
-    []
+  // On phones, keep the open widget in the address so the back button or gesture returns to the home
+  // screen instead of leaving the app.
+  useEffect(() => {
+    if (!isPhone) return;
+    const openFromAddress = () => setExpanded(widgetInAddress());
+    openFromAddress();
+    window.addEventListener("popstate", openFromAddress);
+    return () => window.removeEventListener("popstate", openFromAddress);
+  }, [isPhone]);
+
+  const show = useCallback(
+    (id: WidgetId | null) => {
+      setExpanded(id);
+      if (!isPhone || id === widgetInAddress()) return;
+      const { history, location } = window;
+      if (id === null) {
+        if (history.state?.openedFromHome) history.back();
+        else history.replaceState(null, "", location.pathname + location.search);
+      } else if (widgetInAddress() === null) {
+        history.pushState({ openedFromHome: true }, "", `#${id}`);
+      } else {
+        history.replaceState(history.state, "", `#${id}`);
+      }
+    },
+    [isPhone]
   );
-  const navigation = useMemo(() => ({ goPrev: () => move(-1), goNext: () => move(1) }), [move]);
+
+  const navigation = useMemo(() => {
+    const move = (step: number) => {
+      if (expanded === null) return;
+      const index = WIDGET_IDS.indexOf(expanded) + step + WIDGET_IDS.length;
+      show(WIDGET_IDS[index % WIDGET_IDS.length]);
+    };
+    return { goPrev: () => move(-1), goNext: () => move(1) };
+  }, [expanded, show]);
 
   // On phones the page itself scrolls, so start each view at the top.
   useEffect(() => {
@@ -102,29 +137,41 @@ export default function DashboardWidgets() {
           onTouchEnd={onTouchEnd}
           data-dashboard-split
         >
-          <ExpandedWidget isExpanded onExpandToggle={() => setExpanded(null)} />
+          <ExpandedWidget isExpanded onExpandToggle={() => show(null)} />
         </div>
+        <PhoneTabs current={expanded === "weather" ? null : expanded} onSelect={show} />
       </WidgetNavigationContext.Provider>
     );
   }
 
   return (
     <div className={LAYOUT_CLASS} data-dashboard-split>
-      <div className="px-5 pt-2 split:hidden">{header}</div>
-      <aside className="flex shrink-0 flex-col gap-8 bg-panel px-5 py-6 split:w-[28.25rem] split:overflow-y-auto split:px-9 split:py-[1.875rem]">
-        <Clock size="large" />
-        <WeatherWidget className="mt-auto !border-edge" onExpandToggle={() => setExpanded("weather")} />
+      <aside className="flex shrink-0 flex-col bg-panel px-5 pb-4 pt-[calc(0.5rem+env(safe-area-inset-top))] split:w-[28.25rem] split:gap-8 split:overflow-y-auto split:px-9 split:py-[1.875rem]">
+        <div className="split:hidden">
+          <div className="flex items-center justify-between">
+            <h1 className="text-lg font-medium">
+              <CurrentDate />
+            </h1>
+            {accountMenu}
+          </div>
+          {installHint}
+        </div>
+        <div className="hidden split:block">
+          <Clock size="large" />
+        </div>
+        <WeatherWidget className="mt-auto !border-edge" onExpandToggle={() => show("weather")} />
       </aside>
-      <main className="flex min-w-0 flex-1 flex-col gap-6 px-5 pb-7 pt-4 split:overflow-y-auto split:px-9 split:pt-3.5">
+      <main className="flex min-w-0 flex-1 flex-col px-5 pb-28 split:gap-6 split:overflow-y-auto split:px-9 split:pb-7 split:pt-3.5">
         <div className="-mb-4 hidden split:block">{header}</div>
-        <DinnersWidget onExpandToggle={() => setExpanded("dinners")} />
-        <ScheduleWidget onExpandToggle={() => setExpanded("schedule")} />
-        <div className="mt-auto grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-[9.375rem_minmax(0,1fr)_11.875rem]">
-          <GroceriesWidget onExpandToggle={() => setExpanded("groceries")} />
-          <BudgetWidget onExpandToggle={() => setExpanded("budget")} />
-          <ProjectsWidget onExpandToggle={() => setExpanded("projects")} />
+        <DinnersWidget onExpandToggle={() => show("dinners")} />
+        <ScheduleWidget onExpandToggle={() => show("schedule")} />
+        <div className="split:mt-auto split:grid split:grid-cols-[9.375rem_minmax(0,1fr)_11.875rem] split:gap-x-8">
+          <GroceriesWidget onExpandToggle={() => show("groceries")} />
+          <BudgetWidget onExpandToggle={() => show("budget")} />
+          <ProjectsWidget onExpandToggle={() => show("projects")} />
         </div>
       </main>
+      <PhoneTabs current={null} onSelect={show} />
     </div>
   );
 }

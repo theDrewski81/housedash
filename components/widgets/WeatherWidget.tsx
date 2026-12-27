@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeftIcon } from "@heroicons/react/24/outline";
 import Widget from "@/components/ui/Widget";
 import WeatherIcon from "@/components/weather/WeatherIcon";
 import { type WeatherResponse, useWeather } from "@/lib/hooks/useWeather";
@@ -131,10 +132,90 @@ export default function WeatherWidget({
     status
   );
 
+  const phoneHours = hours.length > 0 && (
+    <div className="mt-3 flex justify-between">
+      {hours.map((h) => (
+        <div key={h.dt} className="flex flex-col items-center gap-1">
+          <span className="whitespace-nowrap text-sm text-muted">{formatHour(h.dt)}</span>
+          <WeatherIcon icon={h.icon} iconSet={iconSet} size={28} alt={h.description} title={h.description} />
+          <span className="text-base font-semibold">{h.temp}°</span>
+        </div>
+      ))}
+    </div>
+  );
+
+  const phoneTile = weather ? (
+    <>
+      <h2 className="sr-only">Weather</h2>
+      <div className="flex items-center gap-2.5">
+        <WeatherIcon
+          icon={weather.current.icon}
+          iconSet={iconSet}
+          size={56}
+          alt={weather.current.description}
+          title={weather.current.description}
+        />
+        <div className="text-[3.375rem] font-light leading-[1.1] tracking-[-0.035em]">
+          {weather.current.temp}°
+        </div>
+        <div className="min-w-0 text-base leading-snug">
+          <div className="first-letter:uppercase">{weather.current.description}</div>
+          <div className="whitespace-nowrap">{highLow}</div>
+        </div>
+      </div>
+      {phoneHours}
+    </>
+  ) : (
+    status
+  );
+
+  const phoneHeader = (
+    <>
+      <div className="-ml-3 -mt-2.5 flex items-center">
+        <button type="button" onClick={onExpandToggle} className="btn-icon !text-ink" aria-label="Back to home">
+          <ChevronLeftIcon className="h-6 w-6" />
+        </button>
+        <h2 className="text-xl font-medium">Weather</h2>
+      </div>
+      {weather ? (
+        <>
+          <div className="flex items-center gap-3.5">
+            <WeatherIcon
+              icon={weather.current.icon}
+              iconSet={iconSet}
+              size={84}
+              alt={weather.current.description}
+              title={weather.current.description}
+            />
+            <div className="text-[4.875rem] font-light leading-[1.05] tracking-[-0.04em]">
+              {weather.current.temp}°
+            </div>
+            <div className="min-w-0 text-[1.0625rem] leading-normal">
+              <div className="first-letter:uppercase">{weather.current.description}</div>
+              {today && (
+                <>
+                  <div>
+                    <span className="text-muted">High</span> {today.temp.max}°
+                  </div>
+                  <div>
+                    <span className="text-muted">Low</span> {today.temp.min}°
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+          {phoneHours}
+        </>
+      ) : (
+        status
+      )}
+    </>
+  );
+
   const expandedContent = weather ? (
     <>
       {hours.length > 0 && (
-        <div className="flex shrink-0 justify-between gap-4 overflow-x-auto sm:px-3">
+        <div className="hidden shrink-0 justify-between gap-4 overflow-x-auto px-3 split:flex">
           {hours.map((h) => (
             <div key={h.dt} className="flex flex-col items-center gap-2.5">
               <span className="whitespace-nowrap text-lg text-muted">{formatHour(h.dt)}</span>
@@ -144,26 +225,29 @@ export default function WeatherWidget({
           ))}
         </div>
       )}
-      <dl className="mt-7 grid grid-cols-2 gap-6 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-6 split:mt-7 split:grid-cols-4 split:gap-6">
         {details.map((d) => (
-          <div key={d.label} className="border-t border-line pt-3">
-            <dt className="text-[1.0625rem] text-muted">{d.label}</dt>
-            <dd className="mt-0.5 text-[1.625rem] font-medium">{d.value}</dd>
+          <div key={d.label} className="border-t border-line py-2.5 split:pb-0 split:pt-3">
+            <dt className="text-[0.9375rem] text-muted split:text-[1.0625rem]">{d.label}</dt>
+            <dd className="text-[1.3125rem] font-medium split:mt-0.5 split:text-[1.625rem]">{d.value}</dd>
           </div>
         ))}
       </dl>
-      <ul className="mt-auto pt-8">
+      <ul className="mt-3 split:mt-auto split:pt-8">
         {nextDays.map((day) => (
-          <li key={day.date} className="flex h-[3.875rem] items-center border-t border-line text-[1.375rem]">
-            <span className="w-16 font-semibold sm:w-[6.875rem]">
+          <li
+            key={day.date}
+            className="flex h-12 items-center border-t border-line text-lg split:h-[3.875rem] split:text-[1.375rem]"
+          >
+            <span className="w-14 font-semibold split:w-[6.875rem]">
               {new Date(day.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" })}
             </span>
             <WeatherIcon icon={day.icon} iconSet={iconSet} size={38} alt={day.description} title={day.description} />
-            <span className="min-w-0 flex-1 truncate pl-4 text-lg text-muted first-letter:uppercase sm:pl-5">
+            <span className="min-w-0 flex-1 truncate pl-4 text-base text-muted first-letter:uppercase split:pl-5 split:text-lg">
               {day.description}
             </span>
-            <span className="w-12 text-right text-muted sm:w-20">{day.temp.min}°</span>
-            <span className="w-14 text-right font-semibold sm:w-20">{day.temp.max}°</span>
+            <span className="w-11 text-right text-muted split:w-20">{day.temp.min}°</span>
+            <span className="w-12 text-right font-semibold split:w-20">{day.temp.max}°</span>
           </li>
         ))}
       </ul>
@@ -175,6 +259,7 @@ export default function WeatherWidget({
       name="Weather"
       expandedTitle="Next hours"
       expandedContent={expandedContent}
+      phone={{ tile: phoneTile, header: phoneHeader }}
       className={className}
       isExpanded={isExpanded}
       onExpandToggle={onExpandToggle}

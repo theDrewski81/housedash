@@ -2,13 +2,14 @@
 
 import { useMemo, useState, useCallback } from "react";
 import Dialog from "@/components/ui/Dialog";
+import FormSheet from "@/components/ui/FormSheet";
 import Widget from "@/components/ui/Widget";
 import { format, addDays, parseISO } from "date-fns";
 import { getClientTimeContext } from "@/lib/timezone-eval";
+import { useIsPhone } from "@/lib/hooks/useIsPhone";
 import { useLocalToday } from "@/lib/hooks/useLocalToday";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  PlusIcon,
   TrashIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -73,10 +74,12 @@ function DraggableDinner({
   onDelete: (id: string) => void;
   onEdit: (id: string) => void;
 }) {
+  const isPhone = useIsPhone();
   const {
     attributes,
     listeners,
     setNodeRef,
+    setActivatorNodeRef,
     transform,
     isDragging,
   } = useDraggable({
@@ -86,6 +89,48 @@ function DraggableDinner({
   const style = transform
     ? { transform: CSS.Translate.toString(transform) }
     : undefined;
+
+  const grip = (
+    <svg viewBox="0 0 24 24" className="h-[1.375rem] w-[1.375rem] shrink-0 fill-muted" aria-hidden>
+      {[6, 12, 18].flatMap((y) => [9, 15].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r={1.4} />))}
+    </svg>
+  );
+
+  // On phones the list scrolls under the finger, so only the grip drags, and a tap edits.
+  if (isPhone) {
+    return (
+      <div
+        ref={setNodeRef}
+        style={style}
+        className={`flex h-full items-center rounded-xl ${isDragging ? "relative z-10 bg-raised shadow-lg" : ""}`}
+      >
+        <button
+          type="button"
+          onClick={() => onEdit(dinner.id)}
+          className="flex min-w-0 flex-1 flex-col justify-center self-stretch py-2 pl-1 text-left"
+          aria-label={`Edit ${dinner.mealName}`}
+        >
+          <span className="max-w-full break-words text-[1.1875rem] font-medium leading-snug">
+            {dinner.mealName}
+          </span>
+          {dinner.description && (
+            <span className="max-w-full truncate text-[0.9375rem] text-muted">{dinner.description}</span>
+          )}
+        </button>
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...listeners}
+          {...attributes}
+          data-no-swipe
+          className="btn-icon touch-none"
+          aria-label={`Move ${dinner.mealName} to another night`}
+        >
+          {grip}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -110,9 +155,7 @@ function DraggableDinner({
           <span className="min-w-0 truncate text-[1.0625rem] text-muted">{dinner.description}</span>
         )}
       </div>
-      <svg viewBox="0 0 24 24" className="hidden h-[1.375rem] w-[1.375rem] shrink-0 fill-muted sm:block" aria-hidden>
-        {[6, 12, 18].flatMap((y) => [9, 15].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r={1.4} />))}
-      </svg>
+      {grip}
       <button
         type="button"
         onClick={() => onDelete(dinner.id)}
@@ -147,13 +190,15 @@ function SlotRow({
   });
 
   return (
-    <div className="flex min-h-16 flex-1 items-center border-t border-line split:max-h-[5.25rem]">
-      <span
-        className={`w-14 shrink-0 text-[1.3125rem] font-semibold ${slotIndex === 0 ? "text-accent" : ""}`}
-      >
-        {format(date, "EEE")}
-      </span>
-      <span className="w-14 shrink-0 text-[1.0625rem] text-muted">{format(date, "M/d")}</span>
+    <div className="flex min-h-[4.375rem] items-center border-t border-line first:border-t-0 split:min-h-16 split:flex-1 split:first:border-t split:max-h-[5.25rem]">
+      <div className="w-[3.375rem] shrink-0 split:flex split:w-28 split:items-center">
+        <div
+          className={`text-[1.0625rem] font-semibold split:w-14 split:text-[1.3125rem] ${slotIndex === 0 ? "text-accent" : ""}`}
+        >
+          {format(date, "EEE")}
+        </div>
+        <div className="text-[0.9375rem] text-muted split:text-[1.0625rem]">{format(date, "M/d")}</div>
+      </div>
       <div
         ref={setNodeRef}
         className={`min-w-0 flex-1 self-stretch rounded-xl transition-colors ${isOver ? "bg-accent/20" : ""}`}
@@ -166,7 +211,7 @@ function SlotRow({
             onEdit={onDoubleClick}
           />
         ) : (
-          <div className="flex h-full items-center pl-3 text-lg text-muted">Empty</div>
+          <div className="flex h-full items-center pl-1 text-[1.0625rem] text-muted split:pl-3 split:text-lg">Empty</div>
         )}
       </div>
     </div>
@@ -183,6 +228,7 @@ export default function DinnersWidget({
   onExpandToggle,
 }: DinnersWidgetProps = {}) {
   const queryClient = useQueryClient();
+  const isPhone = useIsPhone();
   const [showAddForm, setShowAddForm] = useState(false);
   const [newMeal, setNewMeal] = useState({
     mealName: "",
@@ -544,18 +590,18 @@ export default function DinnersWidget({
 
   const currentContent = (
     <>
-      <div className="text-lg font-semibold text-accent">Tonight&apos;s meal</div>
+      <div className="text-base font-semibold text-accent split:text-lg">Tonight&apos;s meal</div>
       {tonightDinner ? (
         <>
           <div
             className={`mt-1 break-words font-medium tracking-[-0.025em] ${
-              isExpanded ? "text-4xl leading-[1.14]" : "text-4xl leading-[1.12] split:text-5xl split:leading-[1.12]"
+              isExpanded ? "text-4xl leading-[1.14]" : "text-[1.8125rem] leading-[1.2] split:text-5xl split:leading-[1.12]"
             }`}
           >
             {tonightDinner.mealName}
           </div>
           {tonightDinner.description && (
-            <div className={`text-[1.1875rem] text-muted ${isExpanded ? "mt-3" : "mt-1.5"}`}>
+            <div className={`text-muted split:text-[1.1875rem] ${isExpanded ? "mt-3" : "mt-0.5 split:mt-1.5"}`}>
               {tonightDinner.description}
             </div>
           )}
@@ -566,100 +612,142 @@ export default function DinnersWidget({
     </>
   );
 
+  const closeEdit = () => {
+    setEditingId(null);
+    setView("weekly");
+  };
+  const dinnerStepButtons = (
+    <>
+      <button
+        type="button"
+        onClick={handlePrevDinner}
+        disabled={prevSlotIndex < 0}
+        className={isPhone ? "btn-icon" : "btn btn-secondary px-3.5"}
+        aria-label="Previous dinner"
+      >
+        <ChevronLeftIcon className="h-5 w-5" />
+      </button>
+      <button
+        type="button"
+        onClick={handleNextDinner}
+        disabled={nextSlotIndex < 0}
+        className={isPhone ? "btn-icon" : "btn btn-secondary px-3.5"}
+        aria-label="Next dinner"
+      >
+        <ChevronRightIcon className="h-5 w-5" />
+      </button>
+    </>
+  );
+  const phoneEditActions = editingId && (
+    <>
+      {dinnerStepButtons}
+      <button
+        type="button"
+        onClick={() => {
+          deleteMutation.mutate(editingId);
+          closeEdit();
+        }}
+        className="btn-icon -mr-3 text-danger"
+        aria-label={`Delete ${editForm.mealName}`}
+      >
+        <TrashIcon className="h-[1.375rem] w-[1.375rem]" />
+      </button>
+    </>
+  );
+
   const editViewContent = editingId && (
-    <div>
-      <div className="form-panel">
-        <input
-          type="text"
-          placeholder="Meal name"
-          value={editForm.mealName}
-          onChange={(e) =>
-            setEditForm((f) => ({ ...f, mealName: e.target.value }))
+    <FormSheet
+      title={currentSlotIndex >= 0 ? `${format(dates[currentSlotIndex], "EEEE")}'s dinner` : "Edit dinner"}
+      titleActions={phoneEditActions}
+      onClose={closeEdit}
+    >
+      <input
+        type="text"
+        placeholder="Meal name"
+        value={editForm.mealName}
+        onChange={(e) =>
+          setEditForm((f) => ({ ...f, mealName: e.target.value }))
+        }
+        className="field"
+      />
+      <input
+        type="text"
+        placeholder="Description (optional)"
+        value={editForm.description}
+        onChange={(e) =>
+          setEditForm((f) => ({ ...f, description: e.target.value }))
+        }
+        className="field"
+      />
+      <input
+        type="url"
+        placeholder="Recipe URL (optional)"
+        value={editForm.url}
+        onChange={(e) => setEditForm((f) => ({ ...f, url: e.target.value }))}
+        className="field"
+      />
+      {editForm.url.trim() && isValidHttpUrl(editForm.url.trim()) && (
+        <a
+          href={editForm.url.trim()}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="self-start text-[1.0625rem] font-semibold text-accent hover:text-accent/80"
+        >
+          Open recipe in new window
+        </a>
+      )}
+      <textarea
+        placeholder="Ingredients (optional — for grocery list later)"
+        value={editForm.ingredients}
+        onChange={(e) =>
+          setEditForm((f) => ({ ...f, ingredients: e.target.value }))
+        }
+        rows={3}
+        className="field min-h-24 resize-y"
+      />
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={handleSaveEdit}
+          disabled={!editForm.mealName.trim() || updateMutation.isPending}
+          className="btn btn-primary"
+        >
+          Save
+        </button>
+        <button
+          type="button"
+          onClick={handleAddToRotationFromEdit}
+          disabled={!editForm.mealName.trim() || addToRotationMutation.isPending}
+          className="btn btn-raised"
+        >
+          Add to Rotation
+        </button>
+        <button
+          type="button"
+          onClick={() => sendToGroceriesMutation.mutate(editForm.ingredients)}
+          disabled={
+            !editForm.ingredients.trim() || sendToGroceriesMutation.isPending
           }
-          className="field"
-        />
-        <input
-          type="text"
-          placeholder="Description (optional)"
-          value={editForm.description}
-          onChange={(e) =>
-            setEditForm((f) => ({ ...f, description: e.target.value }))
-          }
-          className="field"
-        />
-        <input
-          type="url"
-          placeholder="Recipe URL (optional)"
-          value={editForm.url}
-          onChange={(e) => setEditForm((f) => ({ ...f, url: e.target.value }))}
-          className="field"
-        />
-        {editForm.url.trim() && isValidHttpUrl(editForm.url.trim()) && (
-          <a
-            href={editForm.url.trim()}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="self-start text-[1.0625rem] font-semibold text-accent hover:text-accent/80"
-          >
-            Open recipe in new window
-          </a>
-        )}
-        <textarea
-          placeholder="Ingredients (optional — for grocery list later)"
-          value={editForm.ingredients}
-          onChange={(e) =>
-            setEditForm((f) => ({ ...f, ingredients: e.target.value }))
-          }
-          rows={3}
-          className="field min-h-24 resize-y"
-        />
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleSaveEdit}
-            disabled={!editForm.mealName.trim() || updateMutation.isPending}
-            className="btn btn-primary"
-          >
-            Save
-          </button>
-          <button
-            type="button"
-            onClick={handleAddToRotationFromEdit}
-            disabled={!editForm.mealName.trim() || addToRotationMutation.isPending}
-            className="btn btn-raised"
-          >
-            Add to Rotation
-          </button>
-          <button
-            type="button"
-            onClick={() => sendToGroceriesMutation.mutate(editForm.ingredients)}
-            disabled={
-              !editForm.ingredients.trim() || sendToGroceriesMutation.isPending
-            }
-            className="btn btn-raised"
-          >
-            Send to Groceries
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingId(null);
-              setView("weekly");
-            }}
-            className="btn btn-raised"
-          >
-            Cancel
-          </button>
-        </div>
+          className="btn btn-raised"
+        >
+          Send to Groceries
+        </button>
+        <button
+          type="button"
+          onClick={closeEdit}
+          className="btn btn-raised"
+        >
+          Cancel
+        </button>
       </div>
-    </div>
+    </FormSheet>
   );
 
   const rotationViewContent =
     rotationItems.length === 0 ? (
       <p className="text-lg text-muted">No items in rotation yet.</p>
     ) : (
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-3 split:grid-cols-3">
         {rotationItems.map((item) => (
           <li
             key={item.id}
@@ -722,21 +810,22 @@ export default function DinnersWidget({
   const recentViewContent = (
     <>
       <p className="mb-4 text-[1.0625rem] text-muted">
-        Meals from the past 7 days. Double-click to add back or add to rotation.
+        Meals from the past 7 days. {isPhone ? "Tap a meal" : "Double-click"} to add back or add to rotation.
       </p>
       <ul>
         {recentDinners.map((dinner) => (
           <li
             key={dinner.id}
             className="flex min-h-16 cursor-pointer select-none items-center gap-4 border-t border-line hover:bg-control/50"
+            onClick={isPhone ? () => setSelectedRecentDinner(dinner) : undefined}
             onDoubleClick={() => setSelectedRecentDinner(dinner)}
           >
-            <span className="w-28 shrink-0 text-[1.0625rem] text-muted">
+            <span className="w-24 shrink-0 text-[1.0625rem] split:w-28 text-muted">
               {format(parseISO(dinner.date), "EEE M/d")}
             </span>
             <span className="min-w-0 break-words text-[1.3125rem] font-medium">{dinner.mealName}</span>
             {dinner.description && (
-              <span className="hidden min-w-0 truncate text-[1.0625rem] text-muted sm:inline">
+              <span className="hidden min-w-0 truncate text-[1.0625rem] text-muted split:inline">
                 {dinner.description}
               </span>
             )}
@@ -750,7 +839,7 @@ export default function DinnersWidget({
   const weeklyContent = (
     <div className="flex flex-1 flex-col gap-4">
       {showAddForm && (
-        <div className="form-panel">
+        <FormSheet title="Add a meal" onClose={() => setShowAddForm(false)}>
           <input
             type="text"
             placeholder="Meal name"
@@ -808,7 +897,7 @@ export default function DinnersWidget({
           >
             Add
           </button>
-        </div>
+        </FormSheet>
       )}
 
       {isLoading ? (
@@ -851,57 +940,44 @@ export default function DinnersWidget({
           <button type="button" onClick={() => setView("rotation")} className="btn btn-secondary">
             Rotation
           </button>
-          <button type="button" onClick={() => setShowAddForm(!showAddForm)} className="btn btn-primary">
-            {showAddForm ? (
-              "Cancel"
-            ) : (
-              <>
-                <PlusIcon className="h-5 w-5 stroke-2" />
-                Add Meal
-              </>
-            )}
-          </button>
         </>
       ),
       content: weeklyContent,
     },
     edit: {
       title: "Edit dinner",
-      actions: (
-        <>
-          <button
-            type="button"
-            onClick={handlePrevDinner}
-            disabled={prevSlotIndex < 0}
-            className="btn btn-secondary px-3.5"
-            aria-label="Previous dinner"
-          >
-            <ChevronLeftIcon className="h-5 w-5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleNextDinner}
-            disabled={nextSlotIndex < 0}
-            className="btn btn-secondary px-3.5"
-            aria-label="Next dinner"
-          >
-            <ChevronRightIcon className="h-5 w-5" />
-          </button>
-        </>
-      ),
+      actions: dinnerStepButtons,
       content: editViewContent,
     },
     rotation: { title: "Rotation", actions: backButton, content: rotationViewContent },
     recent: { title: "Recent", actions: backButton, content: recentViewContent },
   };
 
+  // On phones, editing happens in a sheet over the weekly plan.
+  const shownView = isPhone && view === "edit" ? "weekly" : view;
+
   return (
     <>
       <Widget
         name="Dinners"
-        expandedTitle={views[view].title}
-        expandedActions={views[view].actions}
-        expandedContent={views[view].content}
+        expandedTitle={views[shownView].title}
+        expandedActions={views[shownView].actions}
+        addAction={
+          shownView === "weekly"
+            ? { label: "Add Meal", isOpen: showAddForm, onToggle: () => setShowAddForm(!showAddForm) }
+            : undefined
+        }
+        expandedContent={
+          <>
+            {views[shownView].content}
+            {isPhone && editViewContent}
+          </>
+        }
+        phone={{
+          tile: <div className="pb-3.5 pt-4">{currentContent}</div>,
+          title: shownView === "weekly" ? "Dinners" : views[shownView].title,
+          subtitle: shownView === "weekly" ? "Weekly plan" : undefined,
+        }}
         isExpanded={isExpanded}
         onExpandToggle={onExpandToggle}
       >

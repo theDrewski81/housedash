@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import Widget from "@/components/ui/Widget";
+import Widget, { PhoneSummaryRow } from "@/components/ui/Widget";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   type BudgetExpense,
@@ -120,6 +120,59 @@ export default function BudgetWidget({ isExpanded, onExpandToggle }: BudgetWidge
     </>
   );
 
+  const overdueNote = summary.overdueCount > 0 && (
+    <span className="font-semibold text-danger">{summary.overdueCount} overdue</span>
+  );
+  const phoneTile = (
+    <PhoneSummaryRow
+      name="Budget"
+      detail={
+        isLoading ? (
+          "Loading..."
+        ) : isError ? (
+          <span className="text-danger">Couldn&apos;t load budget</span>
+        ) : (
+          <>
+            {overdueNote}
+            {overdueNote && dueSoon.length > 0 && " · "}
+            {dueSoon.length > 0
+              ? `${dueSoon.length} ${dueSoon.length === 1 ? "bill" : "bills"} due soon`
+              : !overdueNote && "left over this month"}
+          </>
+        )
+      }
+      value={
+        isLoading || isError ? null : (
+          <span className={summary.leftOver < 0 ? "text-danger" : ""}>{formatCurrency(summary.leftOver)}</span>
+        )
+      }
+    />
+  );
+  const phoneHeader = (
+    <>
+      <h2 className="text-lg font-medium text-muted">Budget</h2>
+      {isLoading ? (
+        <div className="text-lg text-muted">Loading...</div>
+      ) : isError ? (
+        <div className="text-lg text-danger">Couldn&apos;t load budget</div>
+      ) : (
+        <>
+          <div
+            className={`text-[3.125rem] font-light leading-[1.15] tracking-[-0.04em] ${
+              summary.leftOver < 0 ? "text-danger" : ""
+            }`}
+          >
+            {formatCurrency(summary.leftOver)}
+          </div>
+          <div className="text-base text-muted">
+            left over this month
+            {overdueNote && <> · {overdueNote}</>}
+          </div>
+        </>
+      )}
+    </>
+  );
+
   const summaryRows: { label: string; value: number; className?: string }[] = [
     { label: "Income this month", value: summary.incomeTotal },
     { label: "Due this month", value: summary.dueTotal },
@@ -127,15 +180,15 @@ export default function BudgetWidget({ isExpanded, onExpandToggle }: BudgetWidge
     { label: "Still to pay", value: summary.remainingTotal },
   ];
 
-  const sectionTitleClass = "text-lg font-semibold text-muted";
+  const sectionTitleClass = "text-base split:text-lg font-semibold text-muted";
 
   const expandedContent = (
     <>
-      <dl className="grid grid-cols-2 gap-6 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 split:grid-cols-4 split:gap-6">
         {summaryRows.map((row) => (
-          <div key={row.label} className="border-t border-line pt-3">
-            <dt className="text-[1.0625rem] text-muted">{row.label}</dt>
-            <dd className={`mt-0.5 text-[1.6875rem] font-medium tracking-[-0.02em] ${row.className ?? ""}`}>
+          <div key={row.label} className="border-line split:border-t split:pt-3">
+            <dt className="text-[0.9375rem] text-muted split:text-[1.0625rem]">{row.label}</dt>
+            <dd className={`text-[1.3125rem] font-medium tracking-[-0.02em] split:mt-0.5 split:text-[1.6875rem] ${row.className ?? ""}`}>
               {formatCurrency(row.value)}
             </dd>
           </div>
@@ -147,7 +200,7 @@ export default function BudgetWidget({ isExpanded, onExpandToggle }: BudgetWidge
         </div>
       )}
 
-      <div className="mt-10 grid gap-x-12 gap-y-8 split:grid-cols-[minmax(0,1fr)_18.125rem]">
+      <div className="mt-6 grid gap-x-12 gap-y-8 split:mt-10 split:grid-cols-[minmax(0,1fr)_18.125rem]">
         <section>
           <h4 className={sectionTitleClass}>Upcoming bills</h4>
           {isLoading ? (
@@ -159,23 +212,23 @@ export default function BudgetWidget({ isExpanded, onExpandToggle }: BudgetWidge
               {upcoming.map((bill) => (
                 <li
                   key={bill.id}
-                  className="flex min-h-[4.875rem] items-center gap-4 border-t border-line py-2"
+                  className="flex min-h-[4.25rem] items-center gap-3 border-t border-line py-2 split:min-h-[4.875rem] split:gap-4"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[1.3125rem] font-medium">
+                    <div className="truncate text-lg font-medium split:text-[1.3125rem]">
                       {bill.source}
-                      <span className="ml-3 text-base font-normal text-muted">
+                      <span className="ml-3 hidden text-base font-normal text-muted split:inline">
                         {EXPENSE_CATEGORY_LABELS[bill.category as ExpenseCategory] ?? bill.category}
                       </span>
                     </div>
-                    <div className={`mt-0.5 text-[1.0625rem] ${bill.isOverdue ? "text-danger" : "text-muted"}`}>
+                    <div className={`text-[0.9375rem] split:mt-0.5 split:text-[1.0625rem] ${bill.isOverdue ? "text-danger" : "text-muted"}`}>
                       {formatDateKey(bill.dueDateKey)} · {formatDueLabel(bill.daysUntilDue)}
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
-                    <div className="text-[1.3125rem] font-semibold">{formatCurrency(bill.remaining)}</div>
+                    <div className="text-lg font-semibold split:text-[1.3125rem]">{formatCurrency(bill.remaining)}</div>
                     {toAmount(bill.paidAmount) > 0 && (
-                      <div className="text-base text-muted">of {formatCurrency(toAmount(bill.amount))}</div>
+                      <div className="text-[0.9375rem] text-muted split:text-base">of {formatCurrency(toAmount(bill.amount))}</div>
                     )}
                   </div>
                   <button
@@ -249,6 +302,7 @@ export default function BudgetWidget({ isExpanded, onExpandToggle }: BudgetWidge
       name="Budget"
       expandedTitle="This month"
       expandedContent={expandedContent}
+      phone={{ tile: phoneTile, header: phoneHeader }}
       isExpanded={isExpanded}
       onExpandToggle={onExpandToggle}
     >
