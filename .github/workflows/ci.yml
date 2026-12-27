@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           # Matches the Node version used in the Dockerfile.
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -41,3 +41,33 @@ jobs:
 
       - name: Test
         run: npm test
+
+  docker:
+    name: Build and start the containers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Throwaway values: this only proves that the images build, migrate and answer
+      NEXTAUTH_SECRET: ci
+      KIOSK_TOKEN: ci
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check shell scripts
+        run: shellcheck scripts/*.sh scripts/maintenance/*.sh
+
+      - name: Build
+        run: docker compose --profile tools build
+
+      - name: Migrate
+        run: docker compose --profile tools run --rm migrate
+
+      - name: Start and wait until healthy
+        run: docker compose up -d --wait --wait-timeout 120 postgres app
+
+      - name: Run maintenance
+        run: sudo -E bash scripts/maintenance/app-maintenance.sh
+
+      - name: Logs
+        if: failure()
+        run: docker compose logs
