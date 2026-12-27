@@ -20,7 +20,10 @@ This doc helps bring Cursor AI (or a human) up to speed when switching machines 
 | `scripts/deploy-with-migrate.sh` | Server-style flow: pull, rebuild migrate image, `prisma migrate deploy`, rebuild app, recreate app. |
 | `docker-compose.yml` | Postgres + `migrate` (profile `tools`) + `app`; passes `AUTH_TRUST_HOST` through from `.env`. |
 | `app/dashboard/page.tsx` | Dashboard entry: layout + six widgets. |
-| `components/DashboardWidgets.tsx` | Widget grid and expanded view; Prev/Next nav with inset content. |
+| `components/DashboardWidgets.tsx` | Home screen (clock/weather panel + other widgets) and the opened widget; Prev/Next, arrow keys and swipe. |
+| `components/ui/Widget.tsx` | One widget as a home-screen tile or, opened, as side panel + content. |
+| `lib/theme.ts` | Harbor light and dark colors, and the fade before sunset and sunrise (`FADE_MINUTES`). |
+| `components/layout/ThemeSync.tsx` | Applies the theme once a minute from the weather API's sun times. |
 | `components/widgets/ProjectsWidget.tsx` | Projects: kanban (Step 0–3), Add Todo, View Completions (list, pie, bar), drag-and-drop. |
 | `components/widgets/DinnersWidget.tsx` | Dinners: weekly plan, rotation, Recent (past 7 days), Edit Dinner, Send to Groceries. |
 | `components/widgets/GroceriesWidget.tsx` | Groceries: add, edit, delete, categories, deduplication. |

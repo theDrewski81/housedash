@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
 import Widget from "@/components/ui/Widget";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -99,59 +100,53 @@ export default function GroceriesWidget({ isExpanded, onExpandToggle }: Grocerie
   }, {} as Record<string, Grocery[]>);
 
   const currentContent = (
-    <div className="space-y-2">
-      <div className="text-3xl font-bold">{incompleteCount}</div>
-      <div className="text-sm text-gray-400">
+    <>
+      <div
+        className={`font-light leading-[1.08] tracking-[-0.035em] ${
+          isExpanded ? "text-[6rem]" : "text-[3.5rem]"
+        }`}
+      >
+        {incompleteCount}
+      </div>
+      <div className="mt-1.5 text-[1.0625rem] text-muted">
         {incompleteCount === 1 ? "item" : "items"} remaining
       </div>
-    </div>
+    </>
   );
 
-  const expandedContent = (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <h3 className="font-semibold">Grocery List</h3>
-        <button
-          onClick={() => setShowAddForm(!showAddForm)}
-          className="text-sm bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded"
-        >
-          {showAddForm ? "Cancel" : "Add Item"}
-        </button>
-      </div>
+  const chipClass = (isSelected: boolean) =>
+    `btn ${isSelected ? "bg-ink text-canvas" : "btn-secondary"}`;
 
+  const expandedContent = (
+    <div className="space-y-6">
       {showAddForm && (
-        <div className="bg-gray-700 rounded p-3 space-y-2">
+        <div className="form-panel">
           <input
             type="text"
             placeholder="Item name"
             value={newItem.itemName}
-            onChange={(e) =>
-              setNewItem({ ...newItem, itemName: e.target.value })
-            }
-            className="w-full bg-gray-600 rounded px-3 py-2 text-sm"
+            onChange={(e) => setNewItem({ ...newItem, itemName: e.target.value })}
+            className="field"
           />
           <input
             type="text"
             placeholder="Category"
             value={newItem.category}
-            onChange={(e) =>
-              setNewItem({ ...newItem, category: e.target.value })
-            }
-            className="w-full bg-gray-600 rounded px-3 py-2 text-sm"
+            onChange={(e) => setNewItem({ ...newItem, category: e.target.value })}
+            className="field"
           />
           <input
             type="text"
             placeholder="Quantity (optional)"
             value={newItem.quantity}
-            onChange={(e) =>
-              setNewItem({ ...newItem, quantity: e.target.value })
-            }
-            className="w-full bg-gray-600 rounded px-3 py-2 text-sm"
+            onChange={(e) => setNewItem({ ...newItem, quantity: e.target.value })}
+            className="field"
           />
           <button
+            type="button"
             onClick={() => createMutation.mutate(newItem)}
             disabled={!newItem.itemName || createMutation.isPending}
-            className="w-full bg-green-600 hover:bg-green-700 px-3 py-2 rounded text-sm disabled:opacity-50"
+            className="btn btn-primary"
           >
             Add
           </button>
@@ -159,96 +154,67 @@ export default function GroceriesWidget({ isExpanded, onExpandToggle }: Grocerie
       )}
 
       {isLoading ? (
-        <div className="text-gray-400">Loading...</div>
+        <div className="text-lg text-muted">Loading...</div>
       ) : groceries.length === 0 ? (
-        <div className="text-gray-400 text-sm">No items in list</div>
+        <div className="text-lg text-muted">No items in list</div>
       ) : (
-        <div className="space-y-4">
-          {categories.length > 0 && (
-            <div className="flex gap-2 flex-wrap">
+        <>
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory(null)}
+              className={chipClass(selectedCategory === null)}
+              aria-pressed={selectedCategory === null}
+            >
+              All
+            </button>
+            {categories.map((cat) => (
               <button
-                onClick={() => setSelectedCategory(null)}
-                className={`text-xs px-2 py-1 rounded ${
-                  selectedCategory === null
-                    ? "bg-blue-600"
-                    : "bg-gray-700 hover:bg-gray-600"
-                }`}
+                type="button"
+                key={cat}
+                onClick={() => setSelectedCategory(selectedCategory === cat ? null : cat)}
+                className={chipClass(selectedCategory === cat)}
+                aria-pressed={selectedCategory === cat}
               >
-                All
+                {cat}
               </button>
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() =>
-                    setSelectedCategory(
-                      selectedCategory === cat ? null : cat
-                    )
-                  }
-                  className={`text-xs px-2 py-1 rounded ${
-                    selectedCategory === cat
-                      ? "bg-blue-600"
-                      : "bg-gray-700 hover:bg-gray-600"
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          )}
+            ))}
+          </div>
 
-          <div className="space-y-3">
+          <div className="gap-10 md:columns-2">
             {Object.entries(groupedGroceries)
               .filter(([cat]) => !selectedCategory || cat === selectedCategory)
               .map(([category, items]) => (
-                <div key={category}>
-                  <div className="font-semibold text-sm text-gray-300 mb-2">
-                    {category}
-                  </div>
-                  <div className="space-y-2">
+                <section key={category} className="break-inside-avoid pb-8">
+                  <h4 className="mb-2 text-lg font-semibold text-muted">{category}</h4>
+                  <ul>
                     {items.map((item) =>
                       editingId === item.id ? (
-                        <div
-                          key={item.id}
-                          className="bg-gray-700 rounded p-3 space-y-2"
-                        >
+                        <li key={item.id} className="form-panel my-2">
                           <input
                             type="text"
                             placeholder="Item name"
                             value={editForm.itemName}
-                            onChange={(e) =>
-                              setEditForm((f) => ({
-                                ...f,
-                                itemName: e.target.value,
-                              }))
-                            }
-                            className="w-full bg-gray-600 rounded px-3 py-2 text-sm"
+                            onChange={(e) => setEditForm((f) => ({ ...f, itemName: e.target.value }))}
+                            className="field"
                           />
                           <input
                             type="text"
                             placeholder="Category"
                             value={editForm.category}
-                            onChange={(e) =>
-                              setEditForm((f) => ({
-                                ...f,
-                                category: e.target.value,
-                              }))
-                            }
-                            className="w-full bg-gray-600 rounded px-3 py-2 text-sm"
+                            onChange={(e) => setEditForm((f) => ({ ...f, category: e.target.value }))}
+                            className="field"
                           />
                           <input
                             type="text"
                             placeholder="Quantity (optional)"
                             value={editForm.quantity}
-                            onChange={(e) =>
-                              setEditForm((f) => ({
-                                ...f,
-                                quantity: e.target.value,
-                              }))
-                            }
-                            className="w-full bg-gray-600 rounded px-3 py-2 text-sm"
+                            onChange={(e) => setEditForm((f) => ({ ...f, quantity: e.target.value }))}
+                            className="field"
                           />
-                          <div className="flex gap-2">
+                          <div className="flex flex-wrap gap-2">
                             <button
+                              type="button"
                               onClick={() => {
                                 updateMutation.mutate(
                                   {
@@ -259,55 +225,42 @@ export default function GroceriesWidget({ isExpanded, onExpandToggle }: Grocerie
                                       quantity: editForm.quantity.trim() || null,
                                     },
                                   },
-                                  {
-                                    onSuccess: () => setEditingId(null),
-                                  }
+                                  { onSuccess: () => setEditingId(null) }
                                 );
                               }}
-                              disabled={
-                                !editForm.itemName.trim() ||
-                                updateMutation.isPending
-                              }
-                              className="rounded bg-green-600 px-3 py-1 text-sm hover:bg-green-700 disabled:opacity-50"
+                              disabled={!editForm.itemName.trim() || updateMutation.isPending}
+                              className="btn btn-primary"
                             >
                               Save
                             </button>
-                            <button
-                              onClick={() => setEditingId(null)}
-                              className="rounded bg-gray-600 px-3 py-1 text-sm hover:bg-gray-700"
-                            >
+                            <button type="button" onClick={() => setEditingId(null)} className="btn btn-raised">
                               Cancel
                             </button>
                             <button
+                              type="button"
                               onClick={() => deleteMutation.mutate(item.id)}
-                              className="rounded bg-red-600 px-3 py-1 text-sm hover:bg-red-700"
+                              className="btn btn-danger"
                             >
                               Delete
                             </button>
                           </div>
-                        </div>
+                        </li>
                       ) : (
-                        <div
-                          key={item.id}
-                          className={`bg-gray-700 rounded p-2 flex items-center gap-3 ${
-                            item.isComplete ? "opacity-60" : ""
-                          }`}
-                        >
+                        <li key={item.id} className="flex min-h-12 items-center border-t border-line">
                           <input
                             type="checkbox"
                             checked={item.isComplete}
-                            onChange={(e) => {
-                              e.stopPropagation();
+                            onChange={() =>
                               updateMutation.mutate({
                                 id: item.id,
                                 data: { isComplete: !item.isComplete },
-                              });
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                            className="w-4 h-4"
+                              })
+                            }
+                            className="checkbox"
+                            aria-label={item.itemName}
                           />
                           <div
-                            className="flex-1 min-w-0 cursor-pointer"
+                            className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-baseline gap-x-3 py-2 pl-4"
                             onClick={() => {
                               setEditingId(item.id);
                               setEditForm({
@@ -317,45 +270,54 @@ export default function GroceriesWidget({ isExpanded, onExpandToggle }: Grocerie
                               });
                             }}
                           >
-                            <div
-                              className={`${
-                                item.isComplete ? "line-through" : ""
+                            <span
+                              className={`min-w-0 break-words text-xl font-medium ${
+                                item.isComplete ? "text-muted line-through" : ""
                               }`}
                             >
                               {item.itemName}
-                            </div>
+                            </span>
                             {item.quantity && (
-                              <div className="text-xs text-gray-400">
-                                {item.quantity}
-                              </div>
+                              <span className="text-[1.0625rem] text-muted">{item.quantity}</span>
                             )}
                           </div>
                           <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              deleteMutation.mutate(item.id);
-                            }}
-                            className="text-red-400 hover:text-red-300 text-sm shrink-0"
+                            type="button"
+                            onClick={() => deleteMutation.mutate(item.id)}
+                            className="btn-icon -mr-3 hover:text-danger"
+                            aria-label={`Delete ${item.itemName}`}
                           >
-                            Delete
+                            <TrashIcon className="h-[1.375rem] w-[1.375rem]" />
                           </button>
-                        </div>
+                        </li>
                       )
                     )}
-                  </div>
-                </div>
+                  </ul>
+                </section>
               ))}
           </div>
-        </div>
+        </>
       )}
     </div>
   );
 
   return (
     <Widget
-      title="Groceries"
+      name="Groceries"
+      expandedTitle="Grocery List"
+      expandedActions={
+        <button type="button" onClick={() => setShowAddForm(!showAddForm)} className="btn btn-primary">
+          {showAddForm ? (
+            "Cancel"
+          ) : (
+            <>
+              <PlusIcon className="h-5 w-5 stroke-2" />
+              Add Item
+            </>
+          )}
+        </button>
+      }
       expandedContent={expandedContent}
-      className="lg:col-span-1"
       isExpanded={isExpanded}
       onExpandToggle={onExpandToggle}
     >

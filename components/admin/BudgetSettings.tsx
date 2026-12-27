@@ -23,12 +23,10 @@ import {
 const EXPENSES_KEY = ["budget", "expenses"] as const;
 const INCOME_KEY = ["budget", "income"] as const;
 
-const inputClass =
-  "w-full rounded border border-gray-600 bg-gray-700 px-3 py-2 text-white placeholder-gray-500";
-const labelClass = "block text-sm text-gray-300 mb-1";
-const primaryButton =
-  "px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed";
-const secondaryButton = "px-4 py-2 rounded bg-gray-600 text-white hover:bg-gray-500";
+const inputClass = "field";
+const labelClass = "block text-base text-muted mb-1.5";
+const primaryButton = "btn btn-primary";
+const secondaryButton = "btn btn-raised";
 
 async function sendJson(url: string, method: string, body?: unknown) {
   const res = await fetch(url, {
@@ -56,11 +54,11 @@ function useList<T>(key: readonly string[], url: string) {
 function DeleteButton({ onConfirm, disabled }: { onConfirm: () => void; disabled?: boolean }) {
   const [armed, setArmed] = useState(false);
   return armed ? (
-    <span className="flex gap-2 text-sm">
-      <button type="button" onClick={onConfirm} disabled={disabled} className="text-red-400 hover:text-red-300">
+    <span className="flex gap-2 text-base">
+      <button type="button" onClick={onConfirm} disabled={disabled} className="text-danger hover:text-danger/80">
         Delete
       </button>
-      <button type="button" onClick={() => setArmed(false)} className="text-gray-400 hover:text-white">
+      <button type="button" onClick={() => setArmed(false)} className="text-muted hover:text-ink">
         Cancel
       </button>
     </span>
@@ -68,7 +66,7 @@ function DeleteButton({ onConfirm, disabled }: { onConfirm: () => void; disabled
     <button
       type="button"
       onClick={() => setArmed(true)}
-      className="text-gray-400 hover:text-red-400"
+      className="text-muted hover:text-danger"
       aria-label="Delete"
     >
       <TrashIcon className="h-5 w-5" />
@@ -159,7 +157,7 @@ function IncomeEditor({
   const [tried, setTried] = useState(false);
   return (
     <form
-      className="bg-gray-700/50 rounded p-4 space-y-3 max-w-md"
+      className="rounded-2xl bg-canvas/40 p-4 space-y-3 max-w-md"
       onSubmit={(e) => {
         e.preventDefault();
         setTried(true);
@@ -207,7 +205,7 @@ function IncomeEditor({
             value={form.days}
             onChange={(e) => setForm({ ...form, days: e.target.value })}
           />
-          <p className="text-xs text-gray-400 mt-1">
+          <p className="text-[0.9375rem] text-muted mt-1">
             Days past the end of a short month count on its last day.
           </p>
         </div>
@@ -237,7 +235,7 @@ function IncomeEditor({
         </div>
       )}
       {(error || (tried && problem)) && (
-        <p className="text-sm text-red-400" role="alert">
+        <p className="text-base text-danger" role="alert">
           {error ?? problem}
         </p>
       )}
@@ -281,12 +279,12 @@ function IncomeSettings() {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-white">Income</h3>
+        <h3 className="font-semibold text-ink">Income</h3>
         {editing !== "new" && (
           <button
             type="button"
             onClick={() => startEditing("new")}
-            className="flex items-center gap-1 text-sm text-blue-400 hover:text-blue-300"
+            className="flex items-center gap-1 text-base text-accent hover:text-accent/80"
           >
             <PlusIcon className="h-4 w-4" /> Add income
           </button>
@@ -302,13 +300,13 @@ function IncomeSettings() {
         />
       )}
       {isLoading ? (
-        <p className="text-gray-400 text-sm">Loading...</p>
+        <p className="text-muted text-base">Loading...</p>
       ) : isError ? (
-        <p className="text-red-400 text-sm">Couldn&apos;t load income.</p>
+        <p className="text-danger text-base">Couldn&apos;t load income.</p>
       ) : incomes.length === 0 ? (
-        <p className="text-gray-400 text-sm">No income sources yet.</p>
+        <p className="text-muted text-base">No income sources yet.</p>
       ) : (
-        <ul className="divide-y divide-gray-700">
+        <ul className="divide-y divide-edge">
           {incomes.map((i) =>
             editing === i.id ? (
               <li key={i.id} className="py-3">
@@ -323,8 +321,8 @@ function IncomeSettings() {
             ) : (
               <li key={i.id} className="py-3 flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-white">{i.source}</div>
-                  <div className="text-sm text-gray-400">
+                  <div className="text-ink">{i.source}</div>
+                  <div className="text-base text-muted">
                     {formatCurrency(toAmount(i.expectedPay))} · {describeSchedule(i)}
                   </div>
                 </div>
@@ -332,7 +330,7 @@ function IncomeSettings() {
                   <button
                     type="button"
                     onClick={() => startEditing(i.id)}
-                    className="text-gray-400 hover:text-white"
+                    className="text-muted hover:text-ink"
                     aria-label="Edit"
                   >
                     <PencilSquareIcon className="h-5 w-5" />
@@ -344,7 +342,7 @@ function IncomeSettings() {
           )}
         </ul>
       )}
-      {remove.isError && <p className="text-sm text-red-400">{remove.error.message}</p>}
+      {remove.isError && <p className="text-base text-danger">{remove.error.message}</p>}
     </div>
   );
 }
@@ -395,7 +393,7 @@ function BillEditor({
   const [tried, setTried] = useState(false);
   return (
     <form
-      className="bg-gray-700/50 rounded p-4 space-y-3 max-w-md"
+      className="rounded-2xl bg-canvas/40 p-4 space-y-3 max-w-md"
       onSubmit={(e) => {
         e.preventDefault();
         setTried(true);
@@ -449,7 +447,7 @@ function BillEditor({
         </select>
       </div>
       {(error || (tried && problem)) && (
-        <p className="text-sm text-red-400" role="alert">
+        <p className="text-base text-danger" role="alert">
           {error ?? problem}
         </p>
       )}
@@ -507,12 +505,12 @@ function BillSettings() {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-white">Bills</h3>
+        <h3 className="font-semibold text-ink">Bills</h3>
         {editing !== "new" && (
           <button
             type="button"
             onClick={() => startEditing("new")}
-            className="flex items-center gap-1 text-sm text-blue-400 hover:text-blue-300"
+            className="flex items-center gap-1 text-base text-accent hover:text-accent/80"
           >
             <PlusIcon className="h-4 w-4" /> Add bill
           </button>
@@ -528,13 +526,13 @@ function BillSettings() {
         />
       )}
       {isLoading ? (
-        <p className="text-gray-400 text-sm">Loading...</p>
+        <p className="text-muted text-base">Loading...</p>
       ) : isError ? (
-        <p className="text-red-400 text-sm">Couldn&apos;t load bills.</p>
+        <p className="text-danger text-base">Couldn&apos;t load bills.</p>
       ) : visible.length === 0 ? (
-        <p className="text-gray-400 text-sm">{bills.length === 0 ? "No bills yet." : "No unpaid bills."}</p>
+        <p className="text-muted text-base">{bills.length === 0 ? "No bills yet." : "No unpaid bills."}</p>
       ) : (
-        <ul className="divide-y divide-gray-700">
+        <ul className="divide-y divide-edge">
           {visible.map((b) =>
             editing === b.id ? (
               <li key={b.id} className="py-3">
@@ -549,22 +547,22 @@ function BillSettings() {
             ) : (
               <li key={b.id} className="py-3 flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-white">
+                  <div className="text-ink">
                     {b.source}
-                    <span className="ml-2 text-xs text-gray-400">
+                    <span className="ml-2 text-[0.9375rem] text-muted">
                       {EXPENSE_CATEGORY_LABELS[b.category as ExpenseCategory] ?? b.category}
                     </span>
                   </div>
-                  <div className="text-sm text-gray-400">
+                  <div className="text-base text-muted">
                     {formatCurrency(toAmount(b.amount))} · due {formatDateKey(dueDateKey(b.dueDate))}
-                    {isPaid(b) && <span className="text-green-400"> · paid</span>}
+                    {isPaid(b) && <span className="text-success"> · paid</span>}
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => startEditing(b.id)}
-                    className="text-gray-400 hover:text-white"
+                    className="text-muted hover:text-ink"
                     aria-label="Edit"
                   >
                     <PencilSquareIcon className="h-5 w-5" />
@@ -580,12 +578,12 @@ function BillSettings() {
         <button
           type="button"
           onClick={() => setShowPaid((v) => !v)}
-          className="text-sm text-gray-400 hover:text-white underline"
+          className="text-base text-muted hover:text-ink underline"
         >
           {showPaid ? "Hide paid bills" : `Show ${paidCount} paid ${paidCount === 1 ? "bill" : "bills"}`}
         </button>
       )}
-      {remove.isError && <p className="text-sm text-red-400">{remove.error.message}</p>}
+      {remove.isError && <p className="text-base text-danger">{remove.error.message}</p>}
     </div>
   );
 }
@@ -593,7 +591,7 @@ function BillSettings() {
 export default function BudgetSettings() {
   return (
     <div className="space-y-8">
-      <p className="text-gray-400 text-sm">
+      <p className="text-muted text-base">
         Income and bills shown on the Budget widget. Anyone signed in can mark a bill paid there; only
         admins can add, edit or delete here.
       </p>

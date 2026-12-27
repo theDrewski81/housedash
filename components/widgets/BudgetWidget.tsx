@@ -93,127 +93,161 @@ export default function BudgetWidget({ isExpanded, onExpandToggle }: BudgetWidge
   const isUpdating = (id: string) => updateMutation.isPending && updateMutation.variables?.id === id;
 
   const currentContent = isLoading ? (
-    <div className="text-gray-400">Loading...</div>
+    <div className="text-lg text-muted">Loading...</div>
   ) : isError ? (
-    <div className="text-red-400 text-sm">Couldn&apos;t load budget</div>
+    <div className="text-lg text-danger">Couldn&apos;t load budget</div>
   ) : (
-    <div className="space-y-2">
-      <div className={`text-3xl font-bold ${summary.leftOver < 0 ? "text-red-400" : ""}`}>
+    <>
+      <div
+        className={`text-[3.5rem] font-light leading-[1.08] tracking-[-0.035em] ${
+          summary.leftOver < 0 ? "text-danger" : ""
+        }`}
+      >
         {formatCurrency(summary.leftOver)}
       </div>
-      <div className="text-sm text-gray-400">left over this month</div>
-      <div className="text-sm">
+      <div className="mt-1.5 text-[1.0625rem] text-muted">left over this month</div>
+      <div className={isExpanded ? "mt-5 text-lg" : "mt-1.5 text-base"}>
         {summary.overdueCount > 0 && (
-          <span className="text-red-400">{summary.overdueCount} overdue · </span>
+          <>
+            <span className="font-bold text-danger">{summary.overdueCount} overdue</span>
+            {isExpanded ? <br /> : " · "}
+          </>
         )}
         {dueSoon.length === 0
           ? `No bills due in the next ${SOON_DAYS} days`
           : `${dueSoon.length} ${dueSoon.length === 1 ? "bill" : "bills"} due in the next ${SOON_DAYS} days`}
       </div>
-    </div>
+    </>
   );
 
   const summaryRows: { label: string; value: number; className?: string }[] = [
     { label: "Income this month", value: summary.incomeTotal },
     { label: "Due this month", value: summary.dueTotal },
-    { label: "Paid", value: summary.paidTotal, className: "text-green-400" },
+    { label: "Paid", value: summary.paidTotal, className: "text-success" },
     { label: "Still to pay", value: summary.remainingTotal },
   ];
 
+  const sectionTitleClass = "text-lg font-semibold text-muted";
+
   const expandedContent = (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2">
+    <>
+      <dl className="grid grid-cols-2 gap-6 lg:grid-cols-4">
         {summaryRows.map((row) => (
-          <div key={row.label} className="bg-gray-700 rounded p-2">
-            <div className="text-xs text-gray-400">{row.label}</div>
-            <div className={`font-semibold ${row.className ?? ""}`}>{formatCurrency(row.value)}</div>
+          <div key={row.label} className="border-t border-line pt-3">
+            <dt className="text-[1.0625rem] text-muted">{row.label}</dt>
+            <dd className={`mt-0.5 text-[1.6875rem] font-medium tracking-[-0.02em] ${row.className ?? ""}`}>
+              {formatCurrency(row.value)}
+            </dd>
           </div>
         ))}
-      </div>
+      </dl>
       {incomes.length === 0 && !isLoading && (
-        <div className="text-xs text-gray-400">No income set up yet. An admin can add it in Settings.</div>
-      )}
-      {paydays.length > 0 && (
-        <div className="text-xs text-gray-400 space-y-0.5">
-          {paydays.map((p) => (
-            <div key={`${p.incomeId}-${p.dateKey}`} className={p.dateKey < todayKey ? "opacity-60" : ""}>
-              {formatDateKey(p.dateKey)} · {p.source} · {formatCurrency(p.amount)}
-            </div>
-          ))}
+        <div className="mt-4 text-base text-muted">
+          No income set up yet. An admin can add it in Settings.
         </div>
       )}
 
-      <h3 className="font-semibold">Upcoming bills</h3>
-      {isLoading ? (
-        <div className="text-gray-400">Loading...</div>
-      ) : upcoming.length === 0 ? (
-        <div className="text-gray-400 text-sm">Nothing due in the next {UPCOMING_DAYS} days</div>
-      ) : (
-        <ul className="space-y-2">
-          {upcoming.map((bill) => (
-            <li key={bill.id} className="bg-gray-700 rounded p-3 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="font-medium truncate">
-                  {bill.source}
-                  <span className="ml-2 text-xs text-gray-400">
-                    {EXPENSE_CATEGORY_LABELS[bill.category as ExpenseCategory] ?? bill.category}
-                  </span>
-                </div>
-                <div className={`text-xs ${bill.isOverdue ? "text-red-400" : "text-gray-400"}`}>
-                  {formatDateKey(bill.dueDateKey)} · {formatDueLabel(bill.daysUntilDue)}
-                </div>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <div className="text-right">
-                  <div className="font-semibold">{formatCurrency(bill.remaining)}</div>
-                  {toAmount(bill.paidAmount) > 0 && (
-                    <div className="text-xs text-gray-400">of {formatCurrency(toAmount(bill.amount))}</div>
-                  )}
-                </div>
-                <button
-                  onClick={() => markPaid(bill)}
-                  disabled={isUpdating(bill.id)}
-                  className="text-sm bg-green-600 hover:bg-green-700 px-3 py-1 rounded disabled:opacity-50"
+      <div className="mt-10 grid gap-x-12 gap-y-8 split:grid-cols-[minmax(0,1fr)_18.125rem]">
+        <section>
+          <h4 className={sectionTitleClass}>Upcoming bills</h4>
+          {isLoading ? (
+            <div className="mt-3 text-lg text-muted">Loading...</div>
+          ) : upcoming.length === 0 ? (
+            <div className="mt-3 text-lg text-muted">Nothing due in the next {UPCOMING_DAYS} days</div>
+          ) : (
+            <ul className="mt-3">
+              {upcoming.map((bill) => (
+                <li
+                  key={bill.id}
+                  className="flex min-h-[4.875rem] items-center gap-4 border-t border-line py-2"
                 >
-                  Paid
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[1.3125rem] font-medium">
+                      {bill.source}
+                      <span className="ml-3 text-base font-normal text-muted">
+                        {EXPENSE_CATEGORY_LABELS[bill.category as ExpenseCategory] ?? bill.category}
+                      </span>
+                    </div>
+                    <div className={`mt-0.5 text-[1.0625rem] ${bill.isOverdue ? "text-danger" : "text-muted"}`}>
+                      {formatDateKey(bill.dueDateKey)} · {formatDueLabel(bill.daysUntilDue)}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="text-[1.3125rem] font-semibold">{formatCurrency(bill.remaining)}</div>
+                    {toAmount(bill.paidAmount) > 0 && (
+                      <div className="text-base text-muted">of {formatCurrency(toAmount(bill.amount))}</div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => markPaid(bill)}
+                    disabled={isUpdating(bill.id)}
+                    className="btn btn-secondary"
+                  >
+                    Paid
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {updateMutation.isError && (
+            <div className="mt-3 text-base text-danger">Couldn&apos;t update the bill. Try again.</div>
+          )}
+        </section>
 
-      {updateMutation.isError && (
-        <div className="text-red-400 text-xs">Couldn&apos;t update the bill. Try again.</div>
-      )}
+        <div className="space-y-8">
+          {paydays.length > 0 && (
+            <section>
+              <h4 className={sectionTitleClass}>Paydays</h4>
+              <ul className="mt-3 border-t border-line pt-1 text-[1.0625rem]">
+                {paydays.map((p) => (
+                  <li
+                    key={`${p.incomeId}-${p.dateKey}`}
+                    className={`flex min-h-10 items-center justify-between gap-3 ${
+                      p.dateKey < todayKey ? "text-muted" : ""
+                    }`}
+                  >
+                    <span className="min-w-0 truncate">
+                      {formatDateKey(p.dateKey)} · {p.source}
+                    </span>
+                    <span className="shrink-0">{formatCurrency(p.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-      {paidThisMonth.length > 0 && (
-        <div>
-          <h3 className="font-semibold text-sm text-gray-300 mb-2">Paid this month</h3>
-          <ul className="space-y-1">
-            {paidThisMonth.map((e) => (
-              <li key={e.id} className="flex items-center justify-between text-sm text-gray-400">
-                <span className="truncate">
-                  {e.source} · {formatCurrency(toAmount(e.amount))}
-                </span>
-                <button
-                  onClick={() => markUnpaid(e)}
-                  disabled={isUpdating(e.id)}
-                  className="text-xs hover:text-white underline disabled:opacity-50 shrink-0 ml-2"
-                >
-                  Undo
-                </button>
-              </li>
-            ))}
-          </ul>
+          {paidThisMonth.length > 0 && (
+            <section>
+              <h4 className={sectionTitleClass}>Paid this month</h4>
+              <ul className="mt-3 text-[1.0625rem]">
+                {paidThisMonth.map((e) => (
+                  <li key={e.id} className="flex min-h-12 items-center justify-between border-t border-line">
+                    <span className="min-w-0 truncate">
+                      {e.source} · <span className="text-muted">{formatCurrency(toAmount(e.amount))}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => markUnpaid(e)}
+                      disabled={isUpdating(e.id)}
+                      className="btn btn-text -mr-3"
+                    >
+                      Undo
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
-      )}
-    </div>
+      </div>
+    </>
   );
 
   return (
     <Widget
-      title="Budget"
+      name="Budget"
+      expandedTitle="This month"
       expandedContent={expandedContent}
       isExpanded={isExpanded}
       onExpandToggle={onExpandToggle}

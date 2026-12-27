@@ -9,6 +9,7 @@ import type { AppSession } from "@/lib/session";
 import { isAdministrationRole } from "@/lib/user-roles";
 import HourlyPageRefresh from "@/components/layout/HourlyPageRefresh";
 import LiveUpdates from "@/components/layout/LiveUpdates";
+import { DashboardHeaderContext } from "@/components/layout/dashboard-shell";
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -50,7 +51,7 @@ export default function DashboardLayout({ children, session: sessionProp }: Dash
   if (sessionProp === undefined && status === "loading") {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <div className="text-gray-400">Loading...</div>
+        <div className="text-muted">Loading...</div>
       </div>
     );
   }
@@ -70,67 +71,68 @@ export default function DashboardLayout({ children, session: sessionProp }: Dash
     }
   };
 
-  return (
-    <div className="min-h-screen bg-gray-900" data-dashboard-layout="with-admin-nav">
-      <HourlyPageRefresh />
-      <LiveUpdates />
-      <header className="bg-gray-800 border-b border-gray-700">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center gap-6">
-              {isAdmin ? (
-                <Link
-                  href={isOnSettings ? "/dashboard" : "/dashboard/admin/settings"}
-                  className="text-2xl font-bold text-white hover:text-gray-200"
-                >
-                  {isOnSettings ? "Dashboard" : "Settings"}
-                </Link>
-              ) : (
-                <Link
-                  href="/dashboard"
-                  className="text-2xl font-bold text-white hover:text-gray-200"
-                >
-                  Home Dashboard
-                </Link>
-              )}
-            </div>
-            <div className="flex items-center gap-4">
-              {session.user?.image && (
-                <img
-                  src={session.user.image}
-                  alt={session.user.name || "User"}
-                  className="h-8 w-8 rounded-full"
-                />
-              )}
-              <span className="text-gray-300">{session.user?.name}</span>
-              <button
-                onClick={handleSignOut}
-                className="text-gray-400 hover:text-white transition-colors"
-              >
-                Sign Out
-              </button>
-            </div>
-          </div>
+  const header = (
+    <>
+      <header className="flex h-12 items-center justify-between gap-4 text-base">
+        {isAdmin ? (
+          <Link
+            href={isOnSettings ? "/dashboard" : "/dashboard/admin/settings"}
+            className="flex h-full items-center text-[1.0625rem] font-semibold"
+          >
+            {isOnSettings ? "Dashboard" : "Settings"}
+          </Link>
+        ) : (
+          <Link href="/dashboard" className="flex h-full items-center text-[1.0625rem] font-semibold">
+            Home Dashboard
+          </Link>
+        )}
+        <div className="flex h-full min-w-0 items-center gap-3 text-muted">
+          {session.user?.image && (
+            <img
+              src={session.user.image}
+              alt={session.user.name || "User"}
+              className="h-8 w-8 rounded-full"
+            />
+          )}
+          <span className="truncate">{session.user?.name}</span>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="h-full shrink-0 transition-colors hover:text-ink"
+          >
+            Sign Out
+          </button>
         </div>
       </header>
       {showKioskInstallHint && (
-        <div className="bg-amber-900/30 border-b border-amber-700/50 px-4 py-2 flex items-center justify-between gap-4 flex-wrap">
-          <p className="text-amber-200 text-sm">
+        <div className="mb-3 flex items-center justify-between gap-4 rounded-xl bg-accent/10 px-4 py-2 text-base text-accent">
+          <p>
             For full-screen kiosk (no browser bar): add this app to your home screen, then open it from there.
           </p>
           <button
             type="button"
             onClick={() => setKioskHintDismissed(true)}
-            className="text-amber-400 hover:text-amber-200 text-sm shrink-0"
-            aria-label="Dismiss"
+            className="h-10 shrink-0 font-semibold hover:text-accent/80"
           >
             Dismiss
           </button>
         </div>
       )}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {children}
-      </main>
-    </div>
+    </>
+  );
+
+  return (
+    <DashboardHeaderContext.Provider value={header}>
+      <HourlyPageRefresh />
+      <LiveUpdates />
+      {isOnSettings ? (
+        <div className="min-h-screen-safe mx-auto max-w-6xl px-5 pb-10 pt-3.5 sm:px-9">
+          {header}
+          <main className="mt-4">{children}</main>
+        </div>
+      ) : (
+        children
+      )}
+    </DashboardHeaderContext.Provider>
   );
 }

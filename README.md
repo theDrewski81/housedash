@@ -2,7 +2,7 @@
 
 Household dashboard: weather, schedule, dinners, groceries, and budget. Sign in with Google; optional kiosk mode for a tablet.
 
-**Stack:** Next.js 14, React, Tailwind, Prisma (PostgreSQL), NextAuth. Optional: OpenWeatherMap, Google Calendar.
+**Stack:** Next.js 15, React, Tailwind, Prisma (PostgreSQL), NextAuth. Optional: OpenWeatherMap, Google Calendar.
 
 ## Prerequisites
 

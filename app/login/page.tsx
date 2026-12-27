@@ -78,39 +78,39 @@ function LoginContent() {
   }, [isTablet, router]);
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-6 sm:p-24">
+    <main className="flex min-h-screen-safe flex-col items-center justify-center p-6 sm:p-24">
       <div className="z-10 max-w-md w-full">
-        <h1 className="text-4xl font-bold mb-8 text-center">Home Dashboard</h1>
-        <div className="bg-gray-800 rounded-lg p-8">
+        <h1 className="mb-8 text-center text-5xl font-light tracking-[-0.03em]">Home Dashboard</h1>
+        <div className="rounded-3xl bg-panel p-8">
           {showAccountCreationDisabled && (
-            <p className="text-amber-400 text-sm mb-4 p-3 bg-amber-900/20 border border-amber-700 rounded">
+            <p className="text-accent text-base mb-4 p-3 bg-accent/10 border border-accent/40 rounded-xl">
               Sign-in failed. New accounts may not be accepted at this time. Contact an administrator if you need access.
             </p>
           )}
           {showConfigError && (
-            <div className="text-amber-200 text-sm mb-4 p-3 bg-amber-900/20 border border-amber-700 rounded space-y-2">
-              <p className="font-medium text-amber-400">
+            <div className="text-accent text-base mb-4 p-3 bg-accent/10 border border-accent/40 rounded-xl space-y-2">
+              <p className="font-medium text-accent">
                 Sign-in failed (OAuth callback / configuration).
               </p>
-              <p className="text-gray-300">
-                Most often <code className="bg-gray-900 px-1 rounded">NEXTAUTH_URL</code> on the
+              <p className="text-ink">
+                Most often <code className="bg-canvas px-1 rounded">NEXTAUTH_URL</code> on the
                 server does not match the address you use in the browser, or a reverse proxy is not
-                forwarding <code className="bg-gray-900 px-1">Host</code> and{" "}
-                <code className="bg-gray-900 px-1">X-Forwarded-Proto</code>.
+                forwarding <code className="bg-canvas px-1">Host</code> and{" "}
+                <code className="bg-canvas px-1">X-Forwarded-Proto</code>.
               </p>
               {browserOrigin ? (
-                <ul className="text-xs text-gray-300 list-disc pl-4 space-y-1.5">
+                <ul className="text-[0.9375rem] text-ink list-disc pl-4 space-y-1.5">
                   <li>
                     You opened this page at:{" "}
-                    <code className="bg-gray-900 px-1 rounded break-all">{browserOrigin}</code>
-                    . Set <code className="bg-gray-900 px-1">NEXTAUTH_URL</code> in the server{" "}
-                    <code className="bg-gray-900 px-1">.env</code> to exactly that value (no trailing
-                    slash; same <code className="bg-gray-900 px-1">http</code> vs{" "}
-                    <code className="bg-gray-900 px-1">https</code>). Then restart the app.
+                    <code className="bg-canvas px-1 rounded break-all">{browserOrigin}</code>
+                    . Set <code className="bg-canvas px-1">NEXTAUTH_URL</code> in the server{" "}
+                    <code className="bg-canvas px-1">.env</code> to exactly that value (no trailing
+                    slash; same <code className="bg-canvas px-1">http</code> vs{" "}
+                    <code className="bg-canvas px-1">https</code>). Then restart the app.
                   </li>
                   <li>
                     In Google Cloud Console → OAuth 2.0 Client → Authorized redirect URIs, include:{" "}
-                    <code className="bg-gray-900 px-1 rounded break-all">
+                    <code className="bg-canvas px-1 rounded break-all">
                       {browserOrigin}/api/auth/callback/google
                     </code>
                   </li>
@@ -123,7 +123,7 @@ function LoginContent() {
             </div>
           )}
           {showGenericError && (
-            <p className="text-amber-400 text-sm mb-4 p-3 bg-amber-900/20 border border-amber-700 rounded">
+            <p className="text-accent text-base mb-4 p-3 bg-accent/10 border border-accent/40 rounded-xl">
               Sign-in failed. Please try again or contact an administrator.
             </p>
           )}
@@ -132,13 +132,13 @@ function LoginContent() {
               router.replace("/login");
               signIn("google", { callbackUrl: "/dashboard" });
             }}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors"
+            className="w-full btn btn-primary"
           >
             Sign in with Google
           </button>
           {isTablet && (
-            <p className="text-sm text-gray-400 mt-4 text-center">
-              Or use kiosk mode (tablet): open with <code className="text-gray-300">?kiosk=YOUR_TOKEN</code>
+            <p className="text-base text-muted mt-4 text-center">
+              Or use kiosk mode (tablet): open with <code className="text-ink">?kiosk=YOUR_TOKEN</code>
             </p>
           )}
         </div>
@@ -150,8 +150,8 @@ function LoginContent() {
 export default function LoginPage() {
   return (
     <Suspense fallback={
-      <main className="flex min-h-screen flex-col items-center justify-center p-6 sm:p-24">
-        <div className="text-gray-400">Loading...</div>
+      <main className="flex min-h-screen-safe flex-col items-center justify-center p-6 sm:p-24">
+        <div className="text-muted">Loading...</div>
       </main>
     }>
       <LoginContent />

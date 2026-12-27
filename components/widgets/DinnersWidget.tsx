@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useState, useEffect, useCallback } from "react";
+import { useMemo, useState, useCallback } from "react";
+import Dialog from "@/components/ui/Dialog";
 import Widget from "@/components/ui/Widget";
 import { format, addDays, parseISO } from "date-fns";
 import { getClientTimeContext } from "@/lib/timezone-eval";
 import { useLocalToday } from "@/lib/hooks/useLocalToday";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  PlusIcon,
   TrashIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -60,87 +62,16 @@ function isValidHttpUrl(s: string): boolean {
   }
 }
 
-const ROW_HEIGHT = "min-h-[3.5rem]";
-
-function DayDateSquare({ date }: { date: Date }) {
-  return (
-    <div
-      className="flex w-16 shrink-0 h-[3.5rem] flex-col items-center justify-center rounded bg-gray-700/80 text-center"
-    >
-      <span className="text-xs font-medium uppercase text-gray-300">
-        {format(date, "EEE")}
-      </span>
-      <span className="text-sm text-white">{format(date, "M/d")}</span>
-    </div>
-  );
-}
-
-function DinnerCard({
-  dinner,
-  isSelected,
-  onDelete,
-  onSelect,
-  onDoubleClick,
-}: {
-  dinner: Dinner;
-  isSelected: boolean;
-  onDelete: (id: string) => void;
-  onSelect: (id: string) => void;
-  onDoubleClick?: (id: string) => void;
-}) {
-  return (
-    <div
-      className={`flex items-center gap-3 rounded bg-gray-700 px-3 py-2 ${ROW_HEIGHT} ${
-        isSelected ? "ring-2 ring-blue-500" : ""
-      }`}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect(dinner.id);
-      }}
-      onDoubleClick={() => onDoubleClick?.(dinner.id)}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onSelect(dinner.id);
-        }
-      }}
-      aria-pressed={isSelected}
-    >
-      <div className="min-w-0 flex-1 flex items-center gap-2 flex-nowrap">
-        <span className="font-medium truncate">{dinner.mealName}</span>
-        {dinner.description && (
-          <span className="text-sm text-gray-400 truncate shrink-0">
-            {dinner.description}
-          </span>
-        )}
-      </div>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onDelete(dinner.id);
-        }}
-        className="shrink-0 text-gray-400 hover:text-red-400 p-1"
-        aria-label="Delete"
-      >
-        <TrashIcon className="h-5 w-5" />
-      </button>
-    </div>
-  );
-}
-
-function DraggableDinnerCard({
+function DraggableDinner({
   dinner,
   fromSlotIndex,
   onDelete,
-  onDoubleClick,
+  onEdit,
 }: {
   dinner: Dinner;
   fromSlotIndex: number;
   onDelete: (id: string) => void;
-  onDoubleClick: (id: string) => void;
+  onEdit: (id: string) => void;
 }) {
   const {
     attributes,
@@ -162,17 +93,35 @@ function DraggableDinnerCard({
       style={style}
       {...listeners}
       {...attributes}
-      className={`h-full min-h-0 p-1 overflow-hidden touch-none ${
-        isDragging ? "opacity-50 cursor-grabbing" : "cursor-grab"
+      onDoubleClick={() => onEdit(dinner.id)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target === e.currentTarget) onEdit(dinner.id);
+      }}
+      title="Double-click to edit"
+      className={`flex h-full touch-none select-none items-center gap-4 rounded-xl ${
+        isDragging ? "relative z-10 cursor-grabbing bg-raised shadow-lg" : "cursor-grab"
       }`}
     >
-      <DinnerCard
-        dinner={dinner}
-        isSelected={false}
-        onDelete={onDelete}
-        onSelect={() => {}}
-        onDoubleClick={onDoubleClick}
-      />
+      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 pl-3">
+        <span className="min-w-0 break-words text-[1.3125rem] font-medium leading-snug">
+          {dinner.mealName}
+        </span>
+        {dinner.description && (
+          <span className="min-w-0 truncate text-[1.0625rem] text-muted">{dinner.description}</span>
+        )}
+      </div>
+      <svg viewBox="0 0 24 24" className="hidden h-[1.375rem] w-[1.375rem] shrink-0 fill-muted sm:block" aria-hidden>
+        {[6, 12, 18].flatMap((y) => [9, 15].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r={1.4} />))}
+      </svg>
+      <button
+        type="button"
+        onClick={() => onDelete(dinner.id)}
+        onDoubleClick={(e) => e.stopPropagation()}
+        className="btn-icon hover:text-danger"
+        aria-label={`Delete ${dinner.mealName}`}
+      >
+        <TrashIcon className="h-[1.375rem] w-[1.375rem]" />
+      </button>
     </div>
   );
 }
@@ -198,27 +147,26 @@ function SlotRow({
   });
 
   return (
-    <div className="flex items-stretch gap-3">
-      <DayDateSquare date={date} />
+    <div className="flex min-h-16 flex-1 items-center border-t border-line split:max-h-[5.25rem]">
+      <span
+        className={`w-14 shrink-0 text-[1.3125rem] font-semibold ${slotIndex === 0 ? "text-accent" : ""}`}
+      >
+        {format(date, "EEE")}
+      </span>
+      <span className="w-14 shrink-0 text-[1.0625rem] text-muted">{format(date, "M/d")}</span>
       <div
         ref={setNodeRef}
-        className={`flex-1 rounded transition-colors overflow-hidden shrink-0 min-h-[3.5rem] border-2 border-solid ${
-          isOver
-            ? "border-blue-500 bg-blue-900/20"
-            : "border-gray-600 bg-gray-700/30"
-        }`}
+        className={`min-w-0 flex-1 self-stretch rounded-xl transition-colors ${isOver ? "bg-accent/20" : ""}`}
       >
         {dinner ? (
-          <DraggableDinnerCard
+          <DraggableDinner
             dinner={dinner}
             fromSlotIndex={slotIndex}
             onDelete={onDelete}
-            onDoubleClick={onDoubleClick}
+            onEdit={onDoubleClick}
           />
         ) : (
-          <div className="flex items-center px-3 text-gray-500 text-sm h-full min-h-[3.5rem]">
-            Empty
-          </div>
+          <div className="flex h-full items-center pl-3 text-lg text-muted">Empty</div>
         )}
       </div>
     </div>
@@ -228,17 +176,11 @@ function SlotRow({
 interface DinnersWidgetProps {
   isExpanded?: boolean;
   onExpandToggle?: () => void;
-  expandToView?: "rotation" | null;
-  clearExpandToView?: () => void;
-  onExpandToRotation?: () => void;
 }
 
 export default function DinnersWidget({
   isExpanded,
   onExpandToggle,
-  expandToView,
-  clearExpandToView,
-  onExpandToRotation,
 }: DinnersWidgetProps = {}) {
   const queryClient = useQueryClient();
   const [showAddForm, setShowAddForm] = useState(false);
@@ -449,7 +391,7 @@ export default function DinnersWidget({
   };
   const weekIsFull = slots.every((s) => s !== null);
   const weekFullNote = (
-    <p className="text-sm text-amber-300">
+    <p className="text-base text-accent">
       All 7 nights are planned. Remove or move a meal to free a night.
     </p>
   );
@@ -600,59 +542,33 @@ export default function DinnersWidget({
 
   const tonightDinner = slots[0] ?? null;
 
-  useEffect(() => {
-    if (isExpanded && expandToView === "rotation") {
-      setView("rotation");
-      clearExpandToView?.();
-    }
-  }, [isExpanded, expandToView, clearExpandToView]);
-
   const currentContent = (
-    <div className="space-y-2">
-      <div className="text-xs font-medium uppercase text-gray-400">
-        Tonight&apos;s Meal:
-      </div>
+    <>
+      <div className="text-lg font-semibold text-accent">Tonight&apos;s meal</div>
       {tonightDinner ? (
         <>
-          <div className="text-lg font-semibold">{tonightDinner.mealName}</div>
+          <div
+            className={`mt-1 break-words font-medium tracking-[-0.025em] ${
+              isExpanded ? "text-4xl leading-[1.14]" : "text-4xl leading-[1.12] split:text-5xl split:leading-[1.12]"
+            }`}
+          >
+            {tonightDinner.mealName}
+          </div>
           {tonightDinner.description && (
-            <div className="text-sm text-gray-400">
+            <div className={`text-[1.1875rem] text-muted ${isExpanded ? "mt-3" : "mt-1.5"}`}>
               {tonightDinner.description}
             </div>
           )}
         </>
       ) : (
-        <div className="text-gray-400">No dinner planned for tonight</div>
+        <div className="mt-1.5 text-[1.3125rem] text-muted">No dinner planned for tonight</div>
       )}
-    </div>
+    </>
   );
 
   const editViewContent = editingId && (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold">Edit dinner</h3>
-        <div className="flex gap-1">
-          <button
-            type="button"
-            onClick={handlePrevDinner}
-            disabled={prevSlotIndex < 0}
-            className="rounded p-1.5 text-gray-400 hover:bg-gray-600 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
-            aria-label="Previous dinner"
-          >
-            <ChevronLeftIcon className="h-5 w-5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleNextDinner}
-            disabled={nextSlotIndex < 0}
-            className="rounded p-1.5 text-gray-400 hover:bg-gray-600 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
-            aria-label="Next dinner"
-          >
-            <ChevronRightIcon className="h-5 w-5" />
-          </button>
-        </div>
-      </div>
-      <div className="space-y-2 rounded bg-gray-700 p-3">
+    <div>
+      <div className="form-panel">
         <input
           type="text"
           placeholder="Meal name"
@@ -660,7 +576,7 @@ export default function DinnersWidget({
           onChange={(e) =>
             setEditForm((f) => ({ ...f, mealName: e.target.value }))
           }
-          className="w-full rounded bg-gray-600 px-3 py-2 text-sm"
+          className="field"
         />
         <input
           type="text"
@@ -669,21 +585,21 @@ export default function DinnersWidget({
           onChange={(e) =>
             setEditForm((f) => ({ ...f, description: e.target.value }))
           }
-          className="w-full rounded bg-gray-600 px-3 py-2 text-sm"
+          className="field"
         />
         <input
           type="url"
           placeholder="Recipe URL (optional)"
           value={editForm.url}
           onChange={(e) => setEditForm((f) => ({ ...f, url: e.target.value }))}
-          className="w-full rounded bg-gray-600 px-3 py-2 text-sm"
+          className="field"
         />
         {editForm.url.trim() && isValidHttpUrl(editForm.url.trim()) && (
           <a
             href={editForm.url.trim()}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm text-blue-400 hover:text-blue-300"
+            className="self-start text-[1.0625rem] font-semibold text-accent hover:text-accent/80"
           >
             Open recipe in new window
           </a>
@@ -695,14 +611,14 @@ export default function DinnersWidget({
             setEditForm((f) => ({ ...f, ingredients: e.target.value }))
           }
           rows={3}
-          className="w-full rounded bg-gray-600 px-3 py-2 text-sm resize-y min-h-[4rem]"
+          className="field min-h-24 resize-y"
         />
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={handleSaveEdit}
             disabled={!editForm.mealName.trim() || updateMutation.isPending}
-            className="rounded bg-green-600 px-3 py-2 text-sm hover:bg-green-700 disabled:opacity-50"
+            className="btn btn-primary"
           >
             Save
           </button>
@@ -710,7 +626,7 @@ export default function DinnersWidget({
             type="button"
             onClick={handleAddToRotationFromEdit}
             disabled={!editForm.mealName.trim() || addToRotationMutation.isPending}
-            className="rounded bg-blue-600 px-3 py-2 text-sm hover:bg-blue-700 disabled:opacity-50"
+            className="btn btn-raised"
           >
             Add to Rotation
           </button>
@@ -720,7 +636,7 @@ export default function DinnersWidget({
             disabled={
               !editForm.ingredients.trim() || sendToGroceriesMutation.isPending
             }
-            className="rounded bg-amber-600 px-3 py-2 text-sm hover:bg-amber-700 disabled:opacity-50"
+            className="btn btn-raised"
           >
             Send to Groceries
           </button>
@@ -730,7 +646,7 @@ export default function DinnersWidget({
               setEditingId(null);
               setView("weekly");
             }}
-            className="rounded bg-gray-600 px-3 py-2 text-sm hover:bg-gray-700"
+            className="btn btn-raised"
           >
             Cancel
           </button>
@@ -739,54 +655,38 @@ export default function DinnersWidget({
     </div>
   );
 
-  const rotationViewContent = (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="font-semibold">Rotation</h3>
-        <button
-          type="button"
-          onClick={() => setView("weekly")}
-          className="text-sm text-blue-400 hover:text-blue-300"
-        >
-          Back to weekly plan
-        </button>
-      </div>
-      <ul className="grid grid-cols-3 gap-2">
+  const rotationViewContent =
+    rotationItems.length === 0 ? (
+      <p className="text-lg text-muted">No items in rotation yet.</p>
+    ) : (
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rotationItems.map((item) => (
           <li
             key={item.id}
-            className="flex flex-col gap-1 rounded bg-gray-700 px-3 py-2 cursor-pointer hover:bg-gray-600 min-w-0"
+            className="flex min-h-[4.875rem] min-w-0 cursor-pointer items-center rounded-[0.875rem] bg-control pl-4 transition-colors hover:bg-raised"
             onClick={() => setAddToDinnerDialogItem(item)}
           >
-            <div className="flex items-start justify-between gap-1 min-w-0">
-              <span className="font-medium min-w-0 truncate">
-                {item.mealName}
-              </span>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setRemoveFromRotationId(item.id);
-                }}
-                className="shrink-0 text-gray-400 hover:text-red-400 p-0.5"
-                aria-label="Remove from rotation"
-              >
-                <TrashIcon className="h-4 w-4" />
-              </button>
+            <div className="min-w-0 flex-1 py-3">
+              <div className="truncate text-lg font-medium">{item.mealName}</div>
+              {item.description && (
+                <div className="mt-0.5 truncate text-base text-muted">{item.description}</div>
+              )}
             </div>
-            {item.description && (
-              <span className="text-sm text-gray-400 truncate">
-                {item.description}
-              </span>
-            )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setRemoveFromRotationId(item.id);
+              }}
+              className="btn-icon hover:text-danger"
+              aria-label={`Remove ${item.mealName} from rotation`}
+            >
+              <TrashIcon className="h-5 w-5" />
+            </button>
           </li>
         ))}
       </ul>
-      {rotationItems.length === 0 && (
-        <p className="text-gray-400 text-sm">No items in rotation yet.</p>
-      )}
-    </div>
-  );
+    );
 
   const handleAddBackFromRecent = () => {
     if (!selectedRecentDinner) return;
@@ -820,64 +720,37 @@ export default function DinnersWidget({
   };
 
   const recentViewContent = (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="font-semibold">Recent</h3>
-        <button
-          type="button"
-          onClick={() => setView("weekly")}
-          className="text-sm text-blue-400 hover:text-blue-300"
-        >
-          Back to weekly plan
-        </button>
-      </div>
-      <p className="text-sm text-gray-400">
+    <>
+      <p className="mb-4 text-[1.0625rem] text-muted">
         Meals from the past 7 days. Double-click to add back or add to rotation.
       </p>
-      <ul className="space-y-2">
+      <ul>
         {recentDinners.map((dinner) => (
           <li
             key={dinner.id}
-            className="flex items-center gap-3 rounded bg-gray-700 px-3 py-2 cursor-pointer hover:bg-gray-600"
+            className="flex min-h-16 cursor-pointer select-none items-center gap-4 border-t border-line hover:bg-control/50"
             onDoubleClick={() => setSelectedRecentDinner(dinner)}
           >
-            <div className="min-w-0 flex-1 flex items-center gap-2 flex-nowrap">
-              <span className="font-medium truncate">{dinner.mealName}</span>
-              {dinner.description && (
-                <span className="text-sm text-gray-400 truncate shrink-0">
-                  {dinner.description}
-                </span>
-              )}
-            </div>
-            <span className="text-xs text-gray-500 shrink-0">
+            <span className="w-28 shrink-0 text-[1.0625rem] text-muted">
               {format(parseISO(dinner.date), "EEE M/d")}
             </span>
+            <span className="min-w-0 break-words text-[1.3125rem] font-medium">{dinner.mealName}</span>
+            {dinner.description && (
+              <span className="hidden min-w-0 truncate text-[1.0625rem] text-muted sm:inline">
+                {dinner.description}
+              </span>
+            )}
           </li>
         ))}
       </ul>
-      {recentDinners.length === 0 && (
-        <p className="text-gray-400 text-sm">No recent meals.</p>
-      )}
-    </div>
+      {recentDinners.length === 0 && <p className="text-lg text-muted">No recent meals.</p>}
+    </>
   );
 
   const weeklyContent = (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="font-semibold">Weekly Plan</h3>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowAddForm(!showAddForm)}
-            className="rounded bg-blue-600 px-3 py-1 text-sm hover:bg-blue-700"
-          >
-            {showAddForm ? "Cancel" : "Add Meal"}
-          </button>
-        </div>
-      </div>
-
+    <div className="flex flex-1 flex-col gap-4">
       {showAddForm && (
-        <div className="space-y-2 rounded bg-gray-700 p-3">
+        <div className="form-panel">
           <input
             type="text"
             placeholder="Meal name"
@@ -885,7 +758,7 @@ export default function DinnersWidget({
             onChange={(e) =>
               setNewMeal((m) => ({ ...m, mealName: e.target.value }))
             }
-            className="w-full rounded bg-gray-600 px-3 py-2 text-sm"
+            className="field"
           />
           <input
             type="text"
@@ -894,7 +767,7 @@ export default function DinnersWidget({
             onChange={(e) =>
               setNewMeal((m) => ({ ...m, description: e.target.value }))
             }
-            className="w-full rounded bg-gray-600 px-3 py-2 text-sm"
+            className="field"
           />
           <input
             type="url"
@@ -903,14 +776,14 @@ export default function DinnersWidget({
             onChange={(e) =>
               setNewMeal((m) => ({ ...m, url: e.target.value }))
             }
-            className="w-full rounded bg-gray-600 px-3 py-2 text-sm"
+            className="field"
           />
           {newMeal.url.trim() && isValidHttpUrl(newMeal.url.trim()) && (
             <a
               href={newMeal.url.trim()}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm text-blue-400 hover:text-blue-300"
+              className="self-start text-[1.0625rem] font-semibold text-accent hover:text-accent/80"
             >
               Open recipe in new window
             </a>
@@ -922,7 +795,7 @@ export default function DinnersWidget({
               setNewMeal((m) => ({ ...m, ingredients: e.target.value }))
             }
             rows={3}
-            className="w-full rounded bg-gray-600 px-3 py-2 text-sm resize-y min-h-[4rem]"
+            className="field min-h-24 resize-y"
           />
           {weekIsFull && weekFullNote}
           <button
@@ -931,7 +804,7 @@ export default function DinnersWidget({
             disabled={
               !newMeal.mealName.trim() || createMutation.isPending || weekIsFull
             }
-            className="w-full rounded bg-green-600 px-3 py-2 text-sm hover:bg-green-700 disabled:opacity-50"
+            className="btn btn-primary"
           >
             Add
           </button>
@@ -939,13 +812,13 @@ export default function DinnersWidget({
       )}
 
       {isLoading ? (
-        <div className="text-gray-400">Loading...</div>
+        <div className="text-lg text-muted">Loading...</div>
       ) : (
         <DndContext
           sensors={sensors}
           onDragEnd={handleDragEnd}
         >
-          <div className="space-y-3">
+          <div className="flex flex-1 flex-col">
             {dates.map((date, i) => (
               <SlotRow
                 key={format(date, "yyyy-MM-dd")}
@@ -959,41 +832,76 @@ export default function DinnersWidget({
           </div>
         </DndContext>
       )}
-
-      <div className="flex items-center gap-4">
-        <button
-          type="button"
-          onClick={() => setView("recent")}
-          className="text-sm text-blue-400 hover:text-blue-300"
-        >
-          Recent
-        </button>
-        <button
-          type="button"
-          onClick={() => setView("rotation")}
-          className="text-sm text-blue-400 hover:text-blue-300"
-        >
-          View Rotation
-        </button>
-      </div>
     </div>
   );
 
-  const expandedBody =
-    view === "edit"
-      ? editViewContent
-      : view === "rotation"
-        ? rotationViewContent
-        : view === "recent"
-          ? recentViewContent
-          : weeklyContent;
+  const backButton = (
+    <button type="button" onClick={() => setView("weekly")} className="btn btn-secondary">
+      Back to weekly plan
+    </button>
+  );
+  const views = {
+    weekly: {
+      title: "Weekly Plan",
+      actions: (
+        <>
+          <button type="button" onClick={() => setView("recent")} className="btn btn-secondary">
+            Recent
+          </button>
+          <button type="button" onClick={() => setView("rotation")} className="btn btn-secondary">
+            Rotation
+          </button>
+          <button type="button" onClick={() => setShowAddForm(!showAddForm)} className="btn btn-primary">
+            {showAddForm ? (
+              "Cancel"
+            ) : (
+              <>
+                <PlusIcon className="h-5 w-5 stroke-2" />
+                Add Meal
+              </>
+            )}
+          </button>
+        </>
+      ),
+      content: weeklyContent,
+    },
+    edit: {
+      title: "Edit dinner",
+      actions: (
+        <>
+          <button
+            type="button"
+            onClick={handlePrevDinner}
+            disabled={prevSlotIndex < 0}
+            className="btn btn-secondary px-3.5"
+            aria-label="Previous dinner"
+          >
+            <ChevronLeftIcon className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleNextDinner}
+            disabled={nextSlotIndex < 0}
+            className="btn btn-secondary px-3.5"
+            aria-label="Next dinner"
+          >
+            <ChevronRightIcon className="h-5 w-5" />
+          </button>
+        </>
+      ),
+      content: editViewContent,
+    },
+    rotation: { title: "Rotation", actions: backButton, content: rotationViewContent },
+    recent: { title: "Recent", actions: backButton, content: recentViewContent },
+  };
 
   return (
     <>
       <Widget
-        title="Dinners"
-        expandedContent={expandedBody}
-        className="lg:col-span-1"
+        name="Dinners"
+        expandedTitle={views[view].title}
+        expandedActions={views[view].actions}
+        expandedContent={views[view].content}
         isExpanded={isExpanded}
         onExpandToggle={onExpandToggle}
       >
@@ -1001,112 +909,88 @@ export default function DinnersWidget({
       </Widget>
 
       {addToDinnerDialogItem && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-          onClick={() => setAddToDinnerDialogItem(null)}
-        >
-          <div
-            className="rounded-lg bg-gray-800 p-4 shadow-xl max-w-sm w-full mx-4 flex flex-col gap-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-gray-200">
-              Add &quot;{addToDinnerDialogItem.mealName}&quot; to the dinner list?
-            </p>
-            {weekIsFull && weekFullNote}
-            <div className="flex gap-2 justify-end">
-              <button
-                type="button"
-                onClick={() => setAddToDinnerDialogItem(null)}
-                className="rounded bg-gray-600 px-3 py-2 text-sm hover:bg-gray-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleAddFromRotation}
-                disabled={createMutation.isPending || weekIsFull}
-                className="rounded bg-green-600 px-3 py-2 text-sm hover:bg-green-700 disabled:opacity-50"
-              >
-                Add to Dinner List
-              </button>
-            </div>
+        <Dialog label="Add to dinner list" onClose={() => setAddToDinnerDialogItem(null)}>
+          <p>
+            Add &quot;{addToDinnerDialogItem.mealName}&quot; to the dinner list?
+          </p>
+          {weekIsFull && weekFullNote}
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setAddToDinnerDialogItem(null)}
+              className="btn btn-raised"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleAddFromRotation}
+              disabled={createMutation.isPending || weekIsFull}
+              className="btn btn-primary"
+            >
+              Add to Dinner List
+            </button>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {removeFromRotationId && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-          onClick={() => setRemoveFromRotationId(null)}
-        >
-          <div
-            className="rounded-lg bg-gray-800 p-4 shadow-xl max-w-sm w-full mx-4 flex flex-col gap-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-gray-200">Remove this item from the rotation?</p>
-            <div className="flex gap-2 justify-end">
-              <button
-                type="button"
-                onClick={() => setRemoveFromRotationId(null)}
-                className="rounded bg-gray-600 px-3 py-2 text-sm hover:bg-gray-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  removeFromRotationMutation.mutate(removeFromRotationId)
-                }
-                disabled={removeFromRotationMutation.isPending}
-                className="rounded bg-red-600 px-3 py-2 text-sm hover:bg-red-700 disabled:opacity-50"
-              >
-                Remove from Rotation
-              </button>
-            </div>
+        <Dialog label="Remove from rotation" onClose={() => setRemoveFromRotationId(null)}>
+          <p>Remove this item from the rotation?</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setRemoveFromRotationId(null)}
+              className="btn btn-raised"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                removeFromRotationMutation.mutate(removeFromRotationId)
+              }
+              disabled={removeFromRotationMutation.isPending}
+              className="btn btn-danger"
+            >
+              Remove from Rotation
+            </button>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {selectedRecentDinner && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-          onClick={() => setSelectedRecentDinner(null)}
-        >
-          <div
-            className="rounded-lg bg-gray-800 p-4 shadow-xl max-w-sm w-full mx-4 flex flex-col gap-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-gray-200">
-              &quot;{selectedRecentDinner.mealName}&quot;
-            </p>
-            {weekIsFull && weekFullNote}
-            <div className="flex gap-2 justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedRecentDinner(null)}
-                className="rounded bg-gray-600 px-3 py-2 text-sm hover:bg-gray-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleAddBackFromRecent}
-                disabled={updateMutation.isPending || weekIsFull}
-                className="rounded bg-green-600 px-3 py-2 text-sm hover:bg-green-700 disabled:opacity-50"
-              >
-                Add Back
-              </button>
-              <button
-                type="button"
-                onClick={handleAddToRotationFromRecent}
-                disabled={addToRotationMutation.isPending}
-                className="rounded bg-blue-600 px-3 py-2 text-sm hover:bg-blue-700 disabled:opacity-50"
-              >
-                Add to Rotation
-              </button>
-            </div>
+        <Dialog label="Recent meal" onClose={() => setSelectedRecentDinner(null)}>
+          <p>
+            &quot;{selectedRecentDinner.mealName}&quot;
+          </p>
+          {weekIsFull && weekFullNote}
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedRecentDinner(null)}
+              className="btn btn-raised"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleAddBackFromRecent}
+              disabled={updateMutation.isPending || weekIsFull}
+              className="btn btn-primary"
+            >
+              Add Back
+            </button>
+            <button
+              type="button"
+              onClick={handleAddToRotationFromRecent}
+              disabled={addToRotationMutation.isPending}
+              className="btn btn-raised"
+            >
+              Add to Rotation
+            </button>
           </div>
-        </div>
+        </Dialog>
       )}
     </>
   );

@@ -1,4 +1,5 @@
 import { prisma } from "./db/prisma";
+import { type WeatherIconSet, isWeatherIconSet } from "./weather-icons";
 import type { Prisma } from "@prisma/client";
 
 const APP_CONFIG_ID = "default";
@@ -15,7 +16,7 @@ export type AuditAction =
 
 export type CalendarConfig = { id: string; color?: string };
 
-export type WeatherIconSetValue = "openweather" | "meteocons" | "visualcrossing" | null;
+export type WeatherIconSetValue = WeatherIconSet | null;
 
 export type AppConfigRow = {
   id: string;
@@ -68,8 +69,7 @@ function parseCalendarConfigs(val: unknown): CalendarConfig[] | null {
 }
 
 function parseWeatherIconSet(val: unknown): WeatherIconSetValue {
-  if (val !== "meteocons" && val !== "visualcrossing" && val !== "openweather") return null;
-  return val;
+  return isWeatherIconSet(val) ? val : null;
 }
 
 export async function getAppConfig(): Promise<{

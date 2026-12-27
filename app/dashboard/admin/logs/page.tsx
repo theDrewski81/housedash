@@ -93,36 +93,36 @@ export default function AdminLogsPage() {
 
   return (
     <div className="space-y-6">
-        <h1 className="text-2xl font-bold text-white">Logs</h1>
+        <h1 className="text-[1.9375rem] font-medium tracking-[-0.02em]">Logs</h1>
 
-        <section className="bg-gray-800 rounded-lg p-6 border border-gray-700">
-          <h2 className="text-lg font-semibold text-white mb-4">Log settings</h2>
+        <section className="bg-panel rounded-2xl p-6">
+          <h2 className="text-xl font-semibold mb-4">Log settings</h2>
           {settingsLoading ? (
-            <div className="text-gray-400">Loading...</div>
+            <div className="text-muted">Loading...</div>
           ) : (
             <label className="flex items-center gap-3 cursor-pointer">
               <input
                 type="checkbox"
                 checked={auditUserCrud}
                 onChange={(e) => handleAuditToggle(e.target.checked)}
-                className="rounded border-gray-600 bg-gray-700 text-blue-500"
+                className="checkbox"
               />
-              <span className="text-gray-200">
+              <span className="text-ink">
                 Log user management actions
               </span>
             </label>
           )}
         </section>
 
-        {loading && <div className="text-gray-400">Loading...</div>}
+        {loading && <div className="text-muted">Loading...</div>}
 
         {!loading && data && (
           <>
-            <div className="bg-gray-800 rounded-lg border border-gray-700 overflow-hidden">
+            <div className="bg-panel rounded-2xl overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full text-left text-base">
                   <thead>
-                    <tr className="border-b border-gray-600 text-gray-300 bg-gray-800">
+                    <tr className="border-b border-edge text-ink bg-panel">
                       <th className="py-3 px-4">Time</th>
                       <th className="py-3 px-4">Admin</th>
                       <th className="py-3 px-4">Action</th>
@@ -134,7 +134,7 @@ export default function AdminLogsPage() {
                       <tr>
                         <td
                           colSpan={4}
-                          className="py-8 px-4 text-center text-gray-500"
+                          className="py-8 px-4 text-center text-muted"
                         >
                           No log entries yet. Enable the option above to record
                           actions.
@@ -144,20 +144,20 @@ export default function AdminLogsPage() {
                       data.items.map((e) => (
                         <tr
                           key={e.id}
-                          className="border-b border-gray-700 hover:bg-gray-700/50"
+                          className="border-b border-edge hover:bg-control/50"
                         >
-                          <td className="py-2 px-4 text-gray-400 whitespace-nowrap">
+                          <td className="py-2 px-4 text-muted whitespace-nowrap">
                             {new Date(e.createdAt).toLocaleString()}
                           </td>
-                          <td className="py-2 px-4 text-gray-300">
+                          <td className="py-2 px-4 text-ink">
                             {e.adminUser?.name ?? e.adminUser?.email ?? "—"}
                           </td>
-                          <td className="py-2 px-4 text-white">
+                          <td className="py-2 px-4 text-ink">
                             {formatAction(e.action)}
                           </td>
-                          <td className="py-2 px-4 text-gray-400">
+                          <td className="py-2 px-4 text-muted">
                             {e.targetUserId ? (
-                              <span className="text-gray-500 font-mono text-xs">
+                              <span className="text-muted font-mono text-[0.9375rem]">
                                 {e.targetUserId}
                               </span>
                             ) : null}
@@ -187,12 +187,12 @@ export default function AdminLogsPage() {
             </div>
 
             {data.totalPages > 1 && (
-              <div className="flex items-center gap-4 text-gray-400">
+              <div className="flex items-center gap-4 text-muted">
                 <button
                   type="button"
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page <= 1}
-                  className="px-3 py-1 rounded bg-gray-700 hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="btn btn-secondary"
                 >
                   Previous
                 </button>
@@ -205,7 +205,7 @@ export default function AdminLogsPage() {
                     setPage((p) => Math.min(data.totalPages, p + 1))
                   }
                   disabled={page >= data.totalPages}
-                  className="px-3 py-1 rounded bg-gray-700 hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="btn btn-secondary"
                 >
                   Next
                 </button>
@@ -215,7 +215,7 @@ export default function AdminLogsPage() {
         )}
 
         {!loading && !data && (
-          <div className="text-red-400">Failed to load logs.</div>
+          <div className="text-danger">Failed to load logs.</div>
         )}
       </div>
   );

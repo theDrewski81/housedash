@@ -2,26 +2,98 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Light theme from lib/theme.ts. ThemeSync overrides these from the clock. */
 :root {
-  --background: #0a0a0a;
-  --foreground: #ededed;
+  --c-canvas: 16 50 88;
+  --c-panel: 24 68 115;
+  --c-control: 30 74 122;
+  --c-raised: 37 86 134;
+  --c-ink: 255 255 255;
+  --c-muted: 187 208 230;
+  --c-line: 47 84 128;
+  --c-edge: 61 103 150;
+  --c-accent: 244 198 103;
+  --c-accent-ink: 43 31 5;
+  --c-danger: 255 184 172;
+  --c-success: 142 221 168;
+  color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/*
+ * On the dashboard's split layout, scale everything with the screen so the layout designed at
+ * 1280x800 also fits smaller tablets and fills larger ones.
+ */
+@media (min-width: 900px) {
+  html:has([data-dashboard-split]) {
+    font-size: clamp(12px, min(1.25vw, 2vh), 20px);
   }
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  color: rgb(var(--c-ink));
+  background: rgb(var(--c-canvas));
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-[1.0625rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-accent text-accent-ink hover:bg-accent/90;
+  }
+  .btn-secondary {
+    @apply bg-control text-ink hover:bg-raised;
+  }
+  /* Secondary button on a panel or dialog. */
+  .btn-raised {
+    @apply bg-raised text-ink hover:bg-raised/80;
+  }
+  .btn-danger {
+    @apply bg-danger text-accent-ink hover:bg-danger/90;
+  }
+  .btn-text {
+    @apply px-3 text-accent hover:text-accent/80;
+  }
+  .btn-icon {
+    @apply inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-30;
+  }
+  .field {
+    @apply w-full rounded-xl border border-edge bg-control px-4 py-2.5 text-base text-ink placeholder:text-muted;
+  }
+  .field-select {
+    @apply h-12 rounded-full border border-transparent bg-control px-4 text-[1.0625rem] text-ink;
+  }
+  .form-panel .field-select,
+  .dialog .field-select {
+    @apply border-edge;
+  }
+  .checkbox {
+    @apply h-[1.625rem] w-[1.625rem] shrink-0 cursor-pointer appearance-none rounded-md border-2 border-muted bg-center bg-no-repeat checked:border-accent checked:bg-accent;
+  }
+  .checkbox:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232B1F05' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  }
+  .form-panel {
+    @apply flex flex-col gap-3 rounded-2xl bg-panel p-5;
+  }
+  .dialog-backdrop {
+    @apply !m-0 fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4;
+  }
+  .dialog {
+    @apply flex max-h-full w-full max-w-lg flex-col gap-5 overflow-y-auto rounded-2xl border border-edge bg-panel p-6 text-lg;
+  }
 }
 
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+  .min-h-screen-safe {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  .h-screen-safe {
+    height: 100vh;
+    height: 100dvh;
   }
 }

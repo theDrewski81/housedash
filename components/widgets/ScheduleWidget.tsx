@@ -40,7 +40,8 @@ function formatEventTimeRange(event: CalendarEvent, dayKey: string, timezone: st
   const startsToday = getDateKeyInTimezone(start, timezone) === dayKey;
   const endsToday = getDateKeyInTimezone(new Date(end.getTime() - 1), timezone) === dayKey;
   if (startsToday && endsToday) {
-    return `${format(start, "h:mm a")} – ${format(end, "h:mm a")}`;
+    const samePeriod = format(start, "a") === format(end, "a");
+    return `${format(start, samePeriod ? "h:mm" : "h:mm a")} – ${format(end, "h:mm a")}`;
   }
   if (startsToday) return `${format(start, "h:mm a")} – ${format(end, "EEE h:mm a")}`;
   if (endsToday) return `Until ${format(end, "h:mm a")}`;
@@ -62,9 +63,46 @@ function formatUpcomingEvent(event: CalendarEvent, timezone: string): string {
 
 function NowBadge() {
   return (
-    <span className="ml-2 inline-block rounded bg-green-600/80 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white align-middle">
+    <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-[0.9375rem] font-bold text-accent-ink">
       Now
     </span>
+  );
+}
+
+function CalendarDot({ color }: { color?: string }) {
+  return (
+    <span
+      className="h-3 w-3 shrink-0 rounded-full bg-muted"
+      style={color ? { backgroundColor: color } : undefined}
+      aria-hidden
+    />
+  );
+}
+
+/** One line: time, calendar color, title and, when it fits the view, the location. */
+function EventRow({
+  event,
+  time,
+  isNow,
+  showLocation = false,
+}: {
+  event: CalendarEvent;
+  time: string;
+  isNow: boolean;
+  showLocation?: boolean;
+}) {
+  return (
+    <li className="flex min-h-[2.75rem] flex-wrap items-center gap-x-4 py-1 sm:flex-nowrap">
+      <span className="w-full shrink-0 text-lg leading-tight text-muted sm:w-[11.125rem]">{time}</span>
+      <CalendarDot color={event.color} />
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5">
+        <span className="min-w-0 break-words text-[1.3125rem] font-medium leading-snug">{event.summary}</span>
+        {isNow && <NowBadge />}
+        {showLocation && event.location && (
+          <span className="min-w-0 truncate text-[1.0625rem] text-muted">{event.location}</span>
+        )}
+      </span>
+    </li>
   );
 }
 
@@ -135,161 +173,139 @@ export default function ScheduleWidget({ isExpanded, onExpandToggle }: ScheduleW
     return format(date, "EEE, MMM d");
   };
 
-  const currentContent = (() => {
-    if (loading) return <div className="text-gray-400">Loading schedule...</div>;
-    if (error) return <div className="text-red-400">Error: {error}</div>;
-    if (!schedule) return <div className="text-gray-400">No upcoming events</div>;
+  const todayEvents = visibleDays.find((d) => d.date === todayKey)?.events ?? [];
+  const allDayToday = todayEvents.filter((e) => isAllDayEvent(e));
+  // Already ordered: in-progress first, then upcoming by start time.
+  const timedToday = todayEvents.filter((e) => !isAllDayEvent(e));
+  const isNow = (event: CalendarEvent) =>
+    !isAllDayEvent(event) && getEventStatus(event, now, timezone) === "active";
 
-    const todayEvents = visibleDays.find((d) => d.date === todayKey)?.events ?? [];
-    const allDayToday = todayEvents.filter((e) => isAllDayEvent(e));
-    // Already ordered: in-progress first, then upcoming by start time.
-    const activeOrRemaining = todayEvents.filter((e) => !isAllDayEvent(e));
+  const status = loading ? (
+    <div className="text-lg text-muted">Loading schedule...</div>
+  ) : error ? (
+    <div className="text-lg text-danger">Error: {error}</div>
+  ) : !schedule ? (
+    <div className="text-lg text-muted">No upcoming events</div>
+  ) : null;
+
+  const nothingToday = () => {
     const nextEvent = findNextEvent(
       visibleDays.flatMap((d) => d.events),
       now,
       timezone
     );
-
-    const hasEventsToday = allDayToday.length > 0 || activeOrRemaining.length > 0;
-
-    if (!hasEventsToday) {
-      return (
-        <div className="flex flex-col min-h-[140px]">
-          <div className="text-gray-400 flex-shrink-0">No events today</div>
-          {nextEvent && (
-            <div className="flex-1 flex flex-col justify-end">
-              <div className="font-semibold text-sm text-gray-300 mb-1">
-                Upcoming
-              </div>
-              <div className="text-sm flex items-center gap-2">
-                {nextEvent.color && (
-                  <span
-                    className="shrink-0 w-2 h-2 rounded-full"
-                    style={{ backgroundColor: nextEvent.color }}
-                    aria-hidden
-                  />
-                )}
-                {formatUpcomingEvent(nextEvent, timezone)}
-              </div>
+    return (
+      <>
+        <div className="text-[1.3125rem] text-muted">No events today</div>
+        {nextEvent && (
+          <div className="mt-6">
+            <div className="text-lg font-semibold text-accent">Upcoming</div>
+            <div className="mt-2 flex items-center gap-3 text-[1.3125rem] font-medium">
+              <CalendarDot color={nextEvent.color} />
+              <span className="min-w-0 break-words">{formatUpcomingEvent(nextEvent, timezone)}</span>
             </div>
-          )}
-        </div>
-      );
-    }
+          </div>
+        )}
+      </>
+    );
+  };
+
+  const tile = () => {
+    if (todayEvents.length === 0) return nothingToday();
 
     const maxListLines = 3;
     const overflowCount =
-      activeOrRemaining.length > maxListLines
-        ? activeOrRemaining.length - (maxListLines - 1)
-        : 0;
-    const displayList = overflowCount > 0
-      ? activeOrRemaining.slice(0, maxListLines - 1)
-      : activeOrRemaining.slice(0, maxListLines);
-
+      timedToday.length > maxListLines ? timedToday.length - (maxListLines - 1) : 0;
+    const listed = timedToday.slice(0, overflowCount > 0 ? maxListLines - 1 : maxListLines);
     return (
-      <div className="flex flex-col min-h-[140px]">
-        <div className="flex-shrink-0">
-          {allDayToday.map((e) => (
-            <div
-              key={e.id}
-              className="font-medium text-sm flex items-center gap-2"
-            >
-              {e.color && (
-                <span
-                  className="shrink-0 w-2 h-2 rounded-full"
-                  style={{ backgroundColor: e.color }}
-                  aria-hidden
-                />
-              )}
-              {e.summary}
+      <ul className="space-y-1">
+        {[...allDayToday, ...listed].map((e) => (
+          <EventRow
+            key={e.id}
+            event={e}
+            time={formatEventTimeRange(e, todayKey, timezone)}
+            isNow={isNow(e)}
+          />
+        ))}
+        {overflowCount > 0 && (
+          <li className="text-lg text-muted sm:pl-[13.875rem]">Plus {overflowCount} more events</li>
+        )}
+      </ul>
+    );
+  };
+
+  const sidebar = () => {
+    if (todayEvents.length === 0) return nothingToday();
+
+    const [featured, ...later] = timedToday;
+    return (
+      <>
+        {featured && (
+          <>
+            <div className="text-lg font-semibold text-accent">{isNow(featured) ? "Now" : "Next"}</div>
+            <div className="mt-2 break-words text-4xl font-medium leading-[1.14] tracking-[-0.02em]">
+              {featured.summary}
             </div>
-          ))}
-        </div>
-        <div className="flex-1 flex items-center justify-center">
-          <ul className="list-none space-y-2 text-center w-full">
-            {displayList.map((e) => (
-              <li key={e.id} className="text-left flex items-start gap-2">
-                {e.color && (
-                  <span
-                    className="shrink-0 w-2 h-2 rounded-full mt-1.5"
-                    style={{ backgroundColor: e.color }}
-                    aria-hidden
-                  />
-                )}
-                <div>
-                  <div className="font-semibold text-base">
-                    {e.summary}
-                    {getEventStatus(e, now, timezone) === "active" && <NowBadge />}
-                  </div>
-                  <div className="text-sm text-gray-400">
-                    {formatEventTimeRange(e, todayKey, timezone)}
-                  </div>
-                </div>
+            <div className="mt-3 text-[1.1875rem] text-muted">
+              {formatEventTimeRange(featured, todayKey, timezone)}
+            </div>
+            {later.length > 0 && (
+              <div className="mt-1 text-[1.1875rem] text-muted">Plus {later.length} more today</div>
+            )}
+          </>
+        )}
+        {allDayToday.length > 0 && (
+          <ul className={`space-y-2 text-lg ${featured ? "mt-7 border-t border-edge pt-4" : ""}`}>
+            {allDayToday.map((e) => (
+              <li key={e.id} className="flex items-center gap-3">
+                <CalendarDot color={e.color} />
+                <span className="min-w-0 break-words">{e.summary}</span>
               </li>
             ))}
-            {overflowCount > 0 && (
-              <li className="text-gray-400 text-sm">
-                Plus {overflowCount} more events
-              </li>
-            )}
           </ul>
-        </div>
-      </div>
+        )}
+      </>
     );
-  })();
+  };
 
-  const weeklyContent = schedule ? (
-    <div className="space-y-4">
-      {visibleDays.length > 0 ? (
-        visibleDays.map((day) => (
-          <div key={day.date} className="border-b border-gray-700 pb-3 last:border-0">
-            <div className="font-semibold text-sm mb-2 text-gray-300">
-              {formatEventDate(day.date)}
-            </div>
-            <div className="space-y-2">
-              {day.events.map((event) => (
-                <div
-                  key={event.id}
-                  className="bg-gray-700 rounded p-2 text-sm flex gap-2"
-                >
-                  {event.color && (
-                    <span
-                      className="shrink-0 w-1 rounded-full self-stretch min-h-[2rem]"
-                      style={{ backgroundColor: event.color }}
-                      aria-hidden
-                    />
-                  )}
-                  <div className="min-w-0">
-                    <div className="font-medium">
-                      {event.summary}
-                      {getEventStatus(event, now, timezone) === "active" &&
-                        !isAllDayEvent(event) && <NowBadge />}
-                    </div>
-                    <div className="text-gray-400 text-xs mt-1">
-                      {formatEventTimeRange(event, day.date, timezone)}
-                      {event.location && ` • ${event.location}`}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ))
-      ) : (
-        <div className="text-gray-400 text-sm">No events this week</div>
-      )}
+  const weeklyContent = !schedule ? null : visibleDays.length === 0 ? (
+    <div className="text-lg text-muted">No events this week</div>
+  ) : (
+    <div className="mt-2">
+      {visibleDays.map((day) => (
+        <section key={day.date} className="border-t border-line py-2.5 sm:flex">
+          <h4
+            className={`shrink-0 text-[1.1875rem] font-semibold leading-[2.75rem] sm:w-[8.875rem] ${
+              day.date === todayKey ? "text-accent" : ""
+            }`}
+          >
+            {formatEventDate(day.date)}
+          </h4>
+          <ul className="min-w-0 flex-1">
+            {day.events.map((event) => (
+              <EventRow
+                key={event.id}
+                event={event}
+                time={formatEventTimeRange(event, day.date, timezone)}
+                isNow={isNow(event)}
+                showLocation
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
-  ) : null;
+  );
 
   return (
     <Widget
-      title="Schedule"
+      name="Schedule"
+      expandedTitle="This week"
       expandedContent={weeklyContent}
-      className="lg:col-span-1"
       isExpanded={isExpanded}
       onExpandToggle={onExpandToggle}
     >
-      {currentContent}
+      {status ?? (isExpanded ? sidebar() : tile())}
     </Widget>
   );
 }
