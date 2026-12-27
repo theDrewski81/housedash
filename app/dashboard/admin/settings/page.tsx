@@ -2,11 +2,18 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import UserManagementSettings from "@/components/admin/UserManagementSettings";
 import BudgetSettings from "@/components/admin/BudgetSettings";
 import { PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { DEFAULT_ACCENT_COLORS } from "@/lib/default-accent-colors";
+import {
+  DEFAULT_WEATHER_ICON_SET,
+  WEATHER_ICON_SETS,
+  type WeatherIconSet,
+  isWeatherIconSet,
+} from "@/lib/weather-icons";
 
 type CalendarConfig = { id: string; color?: string };
 
@@ -18,7 +25,7 @@ type SettingsResponse = {
   weatherLat?: number | null;
   weatherLon?: number | null;
   weatherLocationName?: string | null;
-  weatherIconSet?: "openweather" | "meteocons" | "visualcrossing" | null;
+  weatherIconSet?: WeatherIconSet | null;
   calendarConfigs?: CalendarConfig[] | null;
 };
 
@@ -41,7 +48,9 @@ export default function AdminSettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [weatherLocation, setWeatherLocation] = useState<string>("");
-  const [weatherIconSet, setWeatherIconSet] = useState<string>("openweather");
+  const [weatherIconSet, setWeatherIconSet] =
+    useState<WeatherIconSet>(DEFAULT_WEATHER_ICON_SET);
+  const queryClient = useQueryClient();
   const [weatherLocationSupported, setWeatherLocationSupported] =
     useState<boolean>(true);
   const [calendarConfigsSupported, setCalendarConfigsSupported] =
@@ -69,11 +78,7 @@ export default function AdminSettingsPage() {
           : ""
       );
       setWeatherIconSet(
-        data.weatherIconSet === "meteocons" ||
-        data.weatherIconSet === "visualcrossing" ||
-        data.weatherIconSet === "openweather"
-          ? data.weatherIconSet
-          : "openweather"
+        isWeatherIconSet(data.weatherIconSet) ? data.weatherIconSet : DEFAULT_WEATHER_ICON_SET
       );
       setCalendarConfigs(
         Array.isArray(data.calendarConfigs) ? data.calendarConfigs : []
@@ -120,18 +125,12 @@ export default function AdminSettingsPage() {
     setSuccess(false);
     try {
       const value = weatherLocation.trim() || null;
-      const iconSet =
-        weatherIconSet === "meteocons" ||
-        weatherIconSet === "visualcrossing" ||
-        weatherIconSet === "openweather"
-          ? weatherIconSet
-          : null;
       const res = await fetch("/api/admin/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           weatherLocation: value,
-          weatherIconSet: iconSet,
+          weatherIconSet,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -146,13 +145,10 @@ export default function AdminSettingsPage() {
           ? data.weatherLocationName
           : ""
       );
-      if (
-        data.weatherIconSet === "meteocons" ||
-        data.weatherIconSet === "visualcrossing" ||
-        data.weatherIconSet === "openweather"
-      ) {
+      if (isWeatherIconSet(data.weatherIconSet)) {
         setWeatherIconSet(data.weatherIconSet);
       }
+      queryClient.invalidateQueries({ queryKey: ["weather"] });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to save");
     } finally {
@@ -254,38 +250,38 @@ export default function AdminSettingsPage() {
 
   return (
     <div className="space-y-6">
-        <h1 className="text-2xl font-bold text-white">Settings</h1>
+        <h1 className="text-[1.9375rem] font-medium tracking-[-0.02em]">Settings</h1>
 
         {loading ? (
-          <div className="text-gray-400">Loading...</div>
+          <div className="text-muted">Loading...</div>
         ) : (
           <>
             <CollapsibleSection title="Weather" defaultCollapsed={true}>
               {!weatherLocationSupported && (
-                <div className="mb-4 rounded border border-amber-600/50 bg-amber-900/20 px-3 py-2 text-sm text-amber-200">
+                <div className="mb-4 rounded border border-accent/40 bg-accent/10 px-3 py-2 text-base text-accent">
                   Migrations required to save weather location. See README Docker
                   section to run migrations.
                 </div>
               )}
-              <p className="text-gray-400 text-sm mb-4">
+              <p className="text-muted text-base mb-4">
                 Enter city and state (e.g. Seattle, WA) or ZIP code (e.g.
                 98101). Leave empty for default (New York City).
               </p>
               <form onSubmit={handleSave} className="space-y-4 max-w-md">
                 {error && (
-                  <p className="text-red-400 text-sm" role="alert">
+                  <p className="text-danger text-base" role="alert">
                     {error}
                   </p>
                 )}
                 {success && (
-                  <p className="text-green-400 text-sm" role="status">
+                  <p className="text-success text-base" role="status">
                     Settings saved.
                   </p>
                 )}
                 <div>
                   <label
                     htmlFor="weather-location"
-                    className="block text-sm text-gray-300 mb-1"
+                    className="block text-base text-muted mb-1.5"
                   >
                     Location
                   </label>
@@ -294,32 +290,34 @@ export default function AdminSettingsPage() {
                     type="text"
                     value={weatherLocation}
                     onChange={(e) => setWeatherLocation(e.target.value)}
-                    className="w-full rounded border border-gray-600 bg-gray-700 px-3 py-2 text-white placeholder-gray-500"
+                    className="field"
                     placeholder="e.g. Seattle, WA or 98101"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="weather-icon-set"
-                    className="block text-sm text-gray-300 mb-1"
+                    className="block text-base text-muted mb-1.5"
                   >
                     Icon set
                   </label>
                   <select
                     id="weather-icon-set"
                     value={weatherIconSet}
-                    onChange={(e) => setWeatherIconSet(e.target.value)}
-                    className="w-full rounded border border-gray-600 bg-gray-700 px-3 py-2 text-white"
+                    onChange={(e) => setWeatherIconSet(e.target.value as WeatherIconSet)}
+                    className="field"
                   >
-                    <option value="openweather">OpenWeather (default)</option>
-                    <option value="meteocons">Meteocons</option>
-                    <option value="visualcrossing">Visual Crossing</option>
+                    {WEATHER_ICON_SETS.map((set) => (
+                      <option key={set.id} value={set.id}>
+                        {set.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="btn btn-primary"
                 >
                   {saving ? "Saving..." : "Save"}
                 </button>
@@ -328,18 +326,18 @@ export default function AdminSettingsPage() {
 
             <CollapsibleSection title="Calendars" defaultCollapsed={true}>
               {!calendarConfigsSupported && (
-                <div className="mb-4 rounded border border-amber-600/50 bg-amber-900/20 px-3 py-2 text-sm text-amber-200">
+                <div className="mb-4 rounded border border-accent/40 bg-accent/10 px-3 py-2 text-base text-accent">
                   Migrations required to manage calendars. Run{" "}
-                  <code className="bg-gray-800 px-1 rounded">
+                  <code className="bg-panel px-1 rounded">
                     npx prisma migrate dev
                   </code>{" "}
                   or see README Docker section.
                 </div>
               )}
-              <p className="text-gray-400 text-sm mb-4">
+              <p className="text-muted text-base mb-4">
                 Add public Google Calendar IDs. Get the ID from calendar
                 Settings → Integrate calendar (e.g.{" "}
-                <code className="bg-gray-700 px-1 rounded text-gray-300">
+                <code className="bg-control px-1 rounded text-ink">
                   xxx@group.calendar.google.com
                 </code>
                 ). Assign a color to each calendar for the Schedule widget.
@@ -349,7 +347,7 @@ export default function AdminSettingsPage() {
                   {calendarConfigs.map((cal, index) => (
                     <div
                       key={`${cal.id}-${index}`}
-                      className="flex items-center gap-3 rounded border border-gray-600 bg-gray-700/50 p-3"
+                      className="flex items-center gap-3 rounded-2xl bg-canvas/40 p-3"
                     >
                       <input
                         type="color"
@@ -357,19 +355,19 @@ export default function AdminSettingsPage() {
                         onChange={(e) =>
                           handleCalendarColorChange(index, e.target.value)
                         }
-                        className="h-9 w-9 cursor-pointer rounded border border-gray-600 bg-transparent p-0"
+                        className="h-9 w-9 cursor-pointer rounded border border-edge bg-transparent p-0"
                         title="Calendar color"
                       />
                       <input
                         type="text"
                         value={cal.id}
                         readOnly
-                        className="flex-1 rounded border border-gray-600 bg-gray-700 px-3 py-2 text-sm text-gray-300"
+                        className="field flex-1"
                       />
                       <button
                         type="button"
                         onClick={() => handleRemoveCalendar(index)}
-                        className="rounded p-2 text-gray-400 hover:bg-gray-600 hover:text-red-400"
+                        className="rounded p-2 text-muted hover:bg-raised hover:text-danger"
                         aria-label="Remove calendar"
                       >
                         <TrashIcon className="h-5 w-5" />
@@ -386,13 +384,13 @@ export default function AdminSettingsPage() {
                       e.key === "Enter" && (e.preventDefault(), handleAddCalendar())
                     }
                     placeholder="Calendar ID (e.g. xxx@group.calendar.google.com)"
-                    className="flex-1 min-w-[200px] rounded border border-gray-600 bg-gray-700 px-3 py-2 text-white placeholder-gray-500"
+                    className="field flex-1 min-w-[200px]"
                   />
                   <button
                     type="button"
                     onClick={handleAddCalendar}
                     disabled={!newCalendarId.trim()}
-                    className="inline-flex items-center gap-1 rounded bg-gray-600 px-3 py-2 text-white hover:bg-gray-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="btn btn-raised"
                   >
                     <PlusIcon className="h-5 w-5" />
                     Add
@@ -401,7 +399,7 @@ export default function AdminSettingsPage() {
                 <button
                   type="submit"
                   disabled={savingCalendars || !calendarConfigsSupported}
-                  className="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="btn btn-primary"
                 >
                   {savingCalendars ? "Saving..." : "Save calendars"}
                 </button>
@@ -409,7 +407,7 @@ export default function AdminSettingsPage() {
             </CollapsibleSection>
 
             <CollapsibleSection title="Projects" defaultCollapsed={true}>
-              <p className="text-gray-400 text-sm mb-4">
+              <p className="text-muted text-base mb-4">
                 Customize the Projects widget kanban columns. Edit each column
                 label (Step 0 through Step 3). Color can be set for Step 1–3.
                 Changes apply to your Projects widget.
@@ -419,7 +417,7 @@ export default function AdminSettingsPage() {
                   {projectsColumns.map((col, index) => (
                     <div
                       key={col.id}
-                      className="flex items-center gap-3 rounded border border-gray-600 bg-gray-700/50 p-3"
+                      className="flex items-center gap-3 rounded-2xl bg-canvas/40 p-3"
                     >
                       {col.id !== "NOT_READY" ? (
                         <input
@@ -432,7 +430,7 @@ export default function AdminSettingsPage() {
                               e.target.value
                             )
                           }
-                          className="h-9 w-9 cursor-pointer rounded border border-gray-600 bg-transparent p-0"
+                          className="h-9 w-9 cursor-pointer rounded border border-edge bg-transparent p-0"
                           title="Column color"
                         />
                       ) : (
@@ -448,10 +446,10 @@ export default function AdminSettingsPage() {
                             e.target.value
                           )
                         }
-                        className="flex-1 rounded border border-gray-600 bg-gray-700 px-3 py-2 text-sm text-white"
+                        className="field flex-1"
                         placeholder="Column label"
                       />
-                      <span className="text-xs text-gray-500 shrink-0">
+                      <span className="text-[0.9375rem] text-muted shrink-0">
                         {col.id}
                       </span>
                     </div>
@@ -460,7 +458,7 @@ export default function AdminSettingsPage() {
                 <button
                   type="submit"
                   disabled={savingProjects}
-                  className="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="btn btn-primary"
                 >
                   {savingProjects ? "Saving..." : "Save Projects"}
                 </button>
@@ -475,10 +473,10 @@ export default function AdminSettingsPage() {
               <UserManagementSettings />
             </CollapsibleSection>
 
-            <div className="pt-4 border-t border-gray-700">
+            <div className="pt-4 border-t border-edge">
               <Link
                 href="/dashboard/admin/logs"
-                className="text-gray-400 hover:text-white transition-colors"
+                className="text-muted hover:text-ink transition-colors"
               >
                 Logs
               </Link>

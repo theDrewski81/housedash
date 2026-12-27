@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useEffect, useCallback, Fragment } from "react";
+import { useMemo, useState, useEffect, useCallback } from "react";
+import Dialog from "@/components/ui/Dialog";
 import Widget from "@/components/ui/Widget";
 import {
   format,
@@ -12,7 +13,7 @@ import {
   differenceInYears,
 } from "date-fns";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { TrashIcon } from "@heroicons/react/24/outline";
+import { PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
 import {
   DndContext,
   type DragEndEvent,
@@ -80,9 +81,6 @@ interface ProjectsConfig {
 interface ProjectsWidgetProps {
   isExpanded?: boolean;
   onExpandToggle?: () => void;
-  expandToView?: "completions" | null;
-  clearExpandToView?: () => void;
-  onExpandToCompletions?: () => void;
 }
 
 function parseProjectsConfig(raw: unknown): { id: string; label: string; color: string }[] {
@@ -98,108 +96,88 @@ function parseProjectsConfig(raw: unknown): { id: string; label: string; color: 
 
 const COLUMN_ID_PREFIX = "col-";
 
+const COMPLETION_TABS = [
+  { id: "list", label: "Completions" },
+  { id: "priority", label: "By Priority" },
+  { id: "time", label: "By Time" },
+] as const;
+
+/** Recharts takes colors as props; these follow the theme like the Tailwind classes do. */
+const CHART_COLORS = {
+  priority1: "rgb(var(--c-accent))",
+  priority2: "#8CC3FF",
+  priority3: "rgb(var(--c-success))",
+  line: "rgb(var(--c-edge))",
+};
+const CHART_TICK = { fontSize: "0.9375rem", fill: "rgb(var(--c-muted))" };
+const CHART_TOOLTIP = {
+  contentStyle: {
+    background: "rgb(var(--c-panel))",
+    border: "1px solid rgb(var(--c-edge))",
+    borderRadius: 12,
+  },
+  labelStyle: { color: "rgb(var(--c-ink))" },
+  itemStyle: { color: "rgb(var(--c-ink))" },
+  cursor: { fill: "rgb(var(--c-control))" },
+};
+
 function ProjectCard({
   todo,
-  columnColor,
-  previousColumnColors,
   onDelete,
   onBeginEdit,
   isCollapsing,
 }: {
   todo: ProjectTodo;
-  columnColor: string;
-  previousColumnColors: string[];
   onDelete: (id: string) => void;
   onBeginEdit?: (todo: ProjectTodo) => void;
   isCollapsing?: boolean;
 }) {
-  const trailColors = previousColumnColors.filter(Boolean);
-
-  const bgStyle = columnColor
-    ? { backgroundColor: `${columnColor}20` }
-    : undefined;
-  const trailStyle =
-    trailColors.length > 0
-      ? {
-          boxShadow: trailColors
-            .map((c, i) => `inset ${2 + i * 2}px 0 0 -2px ${c}40`)
-            .join(", "),
-        }
-      : undefined;
-
   const ownerStripe =
     todo.ownerUserId && todo.ownerAccentColor ? todo.ownerAccentColor : null;
 
   return (
     <div
-      className={`flex min-h-0 rounded bg-gray-700 transition-all duration-500 ${
-        isCollapsing ? "overflow-hidden opacity-0 max-h-0 m-0" : ""
+      className={`flex rounded-[0.875rem] bg-control transition-all duration-500 ${
+        isCollapsing ? "max-h-0 overflow-hidden opacity-0" : "min-h-[4.875rem]"
       }`}
-      style={{ ...bgStyle, ...trailStyle }}
     >
-      {ownerStripe ? (
+      {ownerStripe && (
         <div
-          className="w-1 shrink-0 self-stretch min-h-[2.75rem]"
+          className="my-2.5 ml-2 w-[0.3125rem] shrink-0 rounded-full"
           style={{ backgroundColor: ownerStripe }}
           aria-hidden
         />
-      ) : null}
+      )}
       <div
-        className={`min-w-0 flex-1 px-3 py-2 flex flex-col justify-center ${
-          isCollapsing ? "py-0 px-0" : ""
-        }`}
+        className={`min-w-0 flex-1 select-none py-3 ${ownerStripe ? "pl-2.5" : "pl-4"}`}
+        onDoubleClick={() => onBeginEdit?.(todo)}
+        title="Double-click to edit"
       >
-      <div className="flex items-center justify-between gap-2 min-w-0">
-        <div
-          className="min-w-0 flex-1"
-          onDoubleClick={(e) => {
-            e.stopPropagation();
-            onBeginEdit?.(todo);
-          }}
-          title="Double-click to edit"
-        >
-          <div className="font-medium truncate">{todo.title}</div>
-          <div className="text-xs text-gray-400">
-            P{todo.priority} · {format(parseISO(todo.createdAt), "MMM d")}
-            {todo.ownerUserId ? (
-              <>
-                {" · "}
-                <span className="text-gray-300">
-                  {ownerSelectLabel(todo.ownerFirstName)}
-                </span>
-              </>
-            ) : null}
-          </div>
+        <div className="break-words text-lg font-medium leading-tight">{todo.title}</div>
+        <div className="mt-1 text-[0.9375rem] text-muted">
+          P{todo.priority} · {format(parseISO(todo.createdAt), "MMM d")}
+          {todo.ownerUserId ? ` · ${ownerSelectLabel(todo.ownerFirstName)}` : null}
         </div>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(todo.id);
-          }}
-          onDoubleClick={(e) => e.stopPropagation()}
-          className="shrink-0 text-gray-400 hover:text-red-400 p-1"
-          aria-label="Delete"
-        >
-          <TrashIcon className="h-4 w-4" />
-        </button>
       </div>
-      </div>
+      <button
+        type="button"
+        onClick={() => onDelete(todo.id)}
+        className="btn-icon w-11 hover:text-danger"
+        aria-label={`Delete ${todo.title}`}
+      >
+        <TrashIcon className="h-5 w-5" />
+      </button>
     </div>
   );
 }
 
 function DraggableProjectCard({
   todo,
-  columnColor,
-  previousColumnColors,
   onDelete,
   onBeginEdit,
   isCollapsing,
 }: {
   todo: ProjectTodo;
-  columnColor: string;
-  previousColumnColors: string[];
   onDelete: (id: string) => void;
   onBeginEdit?: (todo: ProjectTodo) => void;
   isCollapsing?: boolean;
@@ -224,12 +202,13 @@ function DraggableProjectCard({
       style={style}
       {...listeners}
       {...attributes}
-      className={`touch-none ${isDragging ? "opacity-50 cursor-grabbing" : "cursor-grab"}`}
+      data-no-swipe
+      className={`touch-none ${
+        isDragging ? "relative z-10 cursor-grabbing opacity-80 drop-shadow-lg" : "cursor-grab"
+      }`}
     >
       <ProjectCard
         todo={todo}
-        columnColor={columnColor}
-        previousColumnColors={previousColumnColors}
         onDelete={onDelete}
         onBeginEdit={onBeginEdit}
         isCollapsing={isCollapsing}
@@ -242,7 +221,6 @@ function KanbanColumn({
   columnId,
   label,
   color,
-  previousColumnColors,
   todos,
   onDelete,
   onBeginEdit,
@@ -251,7 +229,6 @@ function KanbanColumn({
   columnId: string;
   label: string;
   color: string;
-  previousColumnColors: string[];
   todos: ProjectTodo[];
   onDelete: (id: string) => void;
   onBeginEdit?: (todo: ProjectTodo) => void;
@@ -265,23 +242,19 @@ function KanbanColumn({
   return (
     <div
       ref={setNodeRef}
-      className={`flex-1 min-w-[180px] transition-colors ${
-        isOver ? "bg-blue-900/20" : "bg-gray-800/50"
-      }`}
+      className={`min-w-[11.25rem] flex-1 rounded-t-lg transition-colors ${isOver ? "bg-accent/10" : ""}`}
     >
-      <div
-        className="px-3 py-2 text-sm font-semibold"
-        style={color ? { backgroundColor: `${color}30` } : undefined}
+      <h4
+        className="border-b-[3px] border-edge pb-2.5 text-lg font-semibold"
+        style={color ? { borderColor: color } : undefined}
       >
         {label}
-      </div>
-      <div className="p-2 space-y-2 min-h-[120px]">
+      </h4>
+      <div className="min-h-[7.5rem] space-y-3 py-3">
         {todos.map((todo) => (
           <DraggableProjectCard
             key={todo.id}
             todo={todo}
-            columnColor={color}
-            previousColumnColors={previousColumnColors}
             onDelete={onDelete}
             onBeginEdit={onBeginEdit}
             isCollapsing={animatingOutIds.has(todo.id)}
@@ -311,9 +284,6 @@ function quantizeDuration(createdAt: Date, completedAt: Date): string {
 export default function ProjectsWidget({
   isExpanded,
   onExpandToggle,
-  expandToView,
-  clearExpandToView,
-  onExpandToCompletions,
 }: ProjectsWidgetProps = {}) {
   const queryClient = useQueryClient();
   const [showAddForm, setShowAddForm] = useState(false);
@@ -578,24 +548,8 @@ export default function ProjectsWidget({
   };
 
   useEffect(() => {
-    if (isExpanded && expandToView === "completions") {
-      setView("completions");
-      clearExpandToView?.();
-    }
-  }, [isExpanded, expandToView, clearExpandToView]);
-
-  useEffect(() => {
     if (view !== "kanban") setEditingTodo(null);
   }, [view]);
-
-  useEffect(() => {
-    if (!editingTodo) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setEditingTodo(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [editingTodo]);
 
   const priorityChartData = useMemo(() => {
     const byPriority: Record<number, number> = { 1: 0, 2: 0, 3: 0 };
@@ -604,9 +558,9 @@ export default function ProjectsWidget({
       if ([1, 2, 3].includes(p)) byPriority[p]++;
     }
     return [
-      { name: "Priority 1", value: byPriority[1], fill: "#3b82f6" },
-      { name: "Priority 2", value: byPriority[2], fill: "#10b981" },
-      { name: "Priority 3", value: byPriority[3], fill: "#f59e0b" },
+      { name: "Priority 1", value: byPriority[1], fill: CHART_COLORS.priority1 },
+      { name: "Priority 2", value: byPriority[2], fill: CHART_COLORS.priority2 },
+      { name: "Priority 3", value: byPriority[3], fill: CHART_COLORS.priority3 },
     ].filter((d) => d.value > 0);
   }, [completions]);
 
@@ -635,31 +589,16 @@ export default function ProjectsWidget({
 
   const kanbanContent = (
     <>
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="font-semibold">Kanban</h3>
-        <button
-          type="button"
-          onClick={() => setShowAddForm(!showAddForm)}
-          className="rounded bg-blue-600 px-3 py-1 text-sm hover:bg-blue-700"
-        >
-          {showAddForm ? "Cancel" : "Add Todo"}
-        </button>
-      </div>
-
-      <div
-        className="flex flex-wrap items-end gap-3 rounded border border-gray-600 bg-gray-800/40 p-3"
-        role="group"
-        aria-label="Kanban filters"
-      >
-        <label className="flex flex-col gap-1 text-xs text-gray-400">
-          <span>Priority</span>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2" role="group" aria-label="Kanban filters">
+        <label className="flex items-center gap-2.5 text-[1.0625rem] text-muted">
+          Priority
           <select
             value={priorityFilter}
             onChange={(e) =>
               setPriorityFilter(e.target.value as KanbanPriorityFilter)
             }
-            className="rounded bg-gray-600 px-2 py-1.5 text-sm text-white min-w-[6rem]"
+            className="field-select"
             aria-label="Filter by priority"
           >
             <option value="all">All</option>
@@ -668,12 +607,12 @@ export default function ProjectsWidget({
             <option value="3">3</option>
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-xs text-gray-400">
-          <span>Owner</span>
+        <label className="flex items-center gap-2.5 text-[1.0625rem] text-muted">
+          Owner
           <select
             value={ownerFilter}
             onChange={(e) => setOwnerFilter(e.target.value)}
-            className="rounded bg-gray-600 px-2 py-1.5 text-sm text-white min-w-[9rem]"
+            className="field-select"
             aria-label="Filter by owner"
           >
             <option value="all">All</option>
@@ -689,14 +628,14 @@ export default function ProjectsWidget({
           type="button"
           onClick={clearKanbanFilters}
           disabled={!kanbanFiltersActive}
-          className="rounded border border-gray-500 bg-gray-700 px-3 py-1.5 text-sm text-gray-200 hover:bg-gray-600 disabled:cursor-not-allowed disabled:opacity-40"
+          className="btn btn-text"
         >
           Clear filters
         </button>
       </div>
 
       {showAddForm && (
-        <div className="space-y-2 rounded bg-gray-700 p-3">
+        <div className="form-panel">
           <input
             type="text"
             placeholder="Project (title)"
@@ -704,11 +643,11 @@ export default function ProjectsWidget({
             onChange={(e) =>
               setNewTodo((t) => ({ ...t, title: e.target.value }))
             }
-            className="w-full rounded bg-gray-600 px-3 py-2 text-sm"
+            className="field"
             aria-label="Project title"
           />
           <div className="flex flex-wrap gap-4">
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-2.5 text-[1.0625rem]">
               Priority:
               <select
                 value={newTodo.priority}
@@ -718,14 +657,14 @@ export default function ProjectsWidget({
                     priority: Number(e.target.value) as 1 | 2 | 3,
                   }))
                 }
-                className="rounded bg-gray-600 px-2 py-1"
+                className="field-select"
               >
                 <option value={1}>1</option>
                 <option value={2}>2</option>
                 <option value={3}>3</option>
               </select>
             </label>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-2.5 text-[1.0625rem]">
               Status:
               <select
                 value={newTodo.status}
@@ -735,7 +674,7 @@ export default function ProjectsWidget({
                     status: e.target.value as ProjectTodoStatus,
                   }))
                 }
-                className="rounded bg-gray-600 px-2 py-1"
+                className="field-select"
               >
                 {columns.map((col) => (
                   <option key={col.id} value={col.id}>
@@ -744,14 +683,14 @@ export default function ProjectsWidget({
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-2.5 text-[1.0625rem]">
               Owner:
               <select
                 value={newTodo.ownerUserId}
                 onChange={(e) =>
                   setNewTodo((t) => ({ ...t, ownerUserId: e.target.value }))
                 }
-                className="rounded bg-gray-600 px-2 py-1 min-w-[8rem]"
+                className="field-select min-w-32"
                 aria-label="Owner"
               >
                 <option value="">Shared</option>
@@ -767,7 +706,7 @@ export default function ProjectsWidget({
             type="button"
             onClick={handleAddTodo}
             disabled={!newTodo.title.trim() || createMutation.isPending}
-            className="w-full rounded bg-green-600 px-3 py-2 text-sm hover:bg-green-700 disabled:opacity-50"
+            className="btn btn-primary"
           >
             Add
           </button>
@@ -775,17 +714,16 @@ export default function ProjectsWidget({
       )}
 
       {isLoading ? (
-        <div className="text-gray-400">Loading...</div>
+        <div className="text-lg text-muted">Loading...</div>
       ) : (
         <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-          <div className="flex overflow-x-auto pb-2">
-            {columns.map((col, idx) => (
+          <div className="flex gap-3.5 overflow-x-auto pb-2">
+            {columns.map((col) => (
               <KanbanColumn
                 key={col.id}
                 columnId={col.id}
                 label={col.label}
                 color={col.color}
-                previousColumnColors={columns.slice(0, idx).map((c) => c.color)}
                 todos={todosByStatus[col.id] ?? []}
                 onDelete={(id) => deleteMutation.mutate(id)}
                 onBeginEdit={beginEditTodo}
@@ -795,174 +733,119 @@ export default function ProjectsWidget({
           </div>
         </DndContext>
       )}
-
-      <button
-        type="button"
-        onClick={() => setView("completions")}
-        className="text-sm text-blue-400 hover:text-blue-300"
-      >
-        View Completions
-      </button>
     </div>
 
     {editingTodo && (
-      <div
-        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
-        role="presentation"
-        onClick={() => setEditingTodo(null)}
-      >
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="edit-todo-title"
-          className="w-full max-w-md space-y-3 rounded-lg bg-gray-800 p-4 shadow-xl border border-gray-600"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <h4 id="edit-todo-title" className="font-semibold text-lg">
-            Edit todo
-          </h4>
-          <input
-            type="text"
-            value={editDraft.title}
-            onChange={(e) =>
-              setEditDraft((d) => ({ ...d, title: e.target.value }))
-            }
-            className="w-full rounded bg-gray-600 px-3 py-2 text-sm"
-            aria-label="Todo title"
-            autoFocus
-          />
-          <div className="flex flex-wrap gap-4">
-            <label className="flex items-center gap-2 text-sm">
-              Priority:
-              <select
-                value={editDraft.priority}
-                onChange={(e) =>
-                  setEditDraft((d) => ({
-                    ...d,
-                    priority: Number(e.target.value) as 1 | 2 | 3,
-                  }))
-                }
-                className="rounded bg-gray-600 px-2 py-1"
-              >
-                <option value={1}>1</option>
-                <option value={2}>2</option>
-                <option value={3}>3</option>
-              </select>
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              Status:
-              <select
-                value={editDraft.status}
-                onChange={(e) =>
-                  setEditDraft((d) => ({
-                    ...d,
-                    status: e.target.value as ProjectTodoStatus,
-                  }))
-                }
-                className="rounded bg-gray-600 px-2 py-1"
-              >
-                {columns.map((col) => (
-                  <option key={col.id} value={col.id}>
-                    {col.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              Owner:
-              <select
-                value={editDraft.ownerUserId}
-                onChange={(e) =>
-                  setEditDraft((d) => ({ ...d, ownerUserId: e.target.value }))
-                }
-                className="rounded bg-gray-600 px-2 py-1 min-w-[8rem]"
-                aria-label="Owner"
-              >
-                <option value="">Shared</option>
-                {assignableOwners.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {ownerSelectLabel(u.firstName)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setEditingTodo(null)}
-              className="rounded bg-gray-600 px-3 py-2 text-sm hover:bg-gray-500"
+      <Dialog label="Edit todo" onClose={() => setEditingTodo(null)}>
+        <h4 className="text-xl font-semibold">Edit todo</h4>
+        <input
+          type="text"
+          value={editDraft.title}
+          onChange={(e) =>
+            setEditDraft((d) => ({ ...d, title: e.target.value }))
+          }
+          className="field"
+          aria-label="Todo title"
+          autoFocus
+        />
+        <div className="flex flex-wrap gap-4">
+          <label className="flex items-center gap-2.5 text-[1.0625rem]">
+            Priority:
+            <select
+              value={editDraft.priority}
+              onChange={(e) =>
+                setEditDraft((d) => ({
+                  ...d,
+                  priority: Number(e.target.value) as 1 | 2 | 3,
+                }))
+              }
+              className="field-select"
             >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSaveEdit}
-              disabled={!editDraft.title.trim() || updateMutation.isPending}
-              className="rounded bg-green-600 px-3 py-2 text-sm hover:bg-green-700 disabled:opacity-50"
+              <option value={1}>1</option>
+              <option value={2}>2</option>
+              <option value={3}>3</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2.5 text-[1.0625rem]">
+            Status:
+            <select
+              value={editDraft.status}
+              onChange={(e) =>
+                setEditDraft((d) => ({
+                  ...d,
+                  status: e.target.value as ProjectTodoStatus,
+                }))
+              }
+              className="field-select"
             >
-              Save
-            </button>
-          </div>
+              {columns.map((col) => (
+                <option key={col.id} value={col.id}>
+                  {col.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2.5 text-[1.0625rem]">
+            Owner:
+            <select
+              value={editDraft.ownerUserId}
+              onChange={(e) =>
+                setEditDraft((d) => ({ ...d, ownerUserId: e.target.value }))
+              }
+              className="field-select min-w-32"
+              aria-label="Owner"
+            >
+              <option value="">Shared</option>
+              {assignableOwners.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {ownerSelectLabel(u.firstName)}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-      </div>
+        <div className="flex justify-end gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => setEditingTodo(null)}
+            className="btn btn-raised"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveEdit}
+            disabled={!editDraft.title.trim() || updateMutation.isPending}
+            className="btn btn-primary"
+          >
+            Save
+          </button>
+        </div>
+      </Dialog>
     )}
     </>
   );
 
   const completionsContent = (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="font-semibold">Completions</h3>
-        <button
-          type="button"
-          onClick={() => setView("kanban")}
-          className="text-sm text-blue-400 hover:text-blue-300"
-        >
-          Back to kanban
-        </button>
-      </div>
-
-      <div className="flex gap-2 border-b border-gray-700 pb-2">
-        <button
-          type="button"
-          onClick={() => setCompletionsTab("list")}
-          className={`rounded px-3 py-1 text-sm ${
-            completionsTab === "list"
-              ? "bg-gray-600 text-white"
-              : "text-gray-400 hover:text-white"
-          }`}
-        >
-          Completions
-        </button>
-        <button
-          type="button"
-          onClick={() => setCompletionsTab("priority")}
-          className={`rounded px-3 py-1 text-sm ${
-            completionsTab === "priority"
-              ? "bg-gray-600 text-white"
-              : "text-gray-400 hover:text-white"
-          }`}
-        >
-          By Priority
-        </button>
-        <button
-          type="button"
-          onClick={() => setCompletionsTab("time")}
-          className={`rounded px-3 py-1 text-sm ${
-            completionsTab === "time"
-              ? "bg-gray-600 text-white"
-              : "text-gray-400 hover:text-white"
-          }`}
-        >
-          By Time
-        </button>
+      <div className="flex flex-wrap gap-2.5">
+        {COMPLETION_TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setCompletionsTab(tab.id)}
+            aria-pressed={completionsTab === tab.id}
+            className={`btn ${completionsTab === tab.id ? "bg-ink text-canvas" : "btn-secondary"}`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {completionsTab === "list" && (
-        <ul className="space-y-2">
+        <ul>
           {completions.length === 0 ? (
-            <li className="text-gray-400 text-sm">No completed projects yet.</li>
+            <li className="text-lg text-muted">No completed projects yet.</li>
           ) : (
             completions.map((c) => {
               const initP = c.initialPriority ?? c.priority;
@@ -976,31 +859,31 @@ export default function ProjectsWidget({
               return (
                 <li
                   key={c.id}
-                  className="flex flex-wrap items-center gap-2 rounded bg-gray-700 px-3 py-2 text-sm"
+                  className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line py-2 text-base"
                 >
-                  <span className="font-medium">{c.title}</span>
-                  <span className="text-gray-400">P{c.priority}</span>
-                  <span className="text-gray-400">
+                  <span className="text-[1.3125rem] font-medium">{c.title}</span>
+                  <span className="text-muted">P{c.priority}</span>
+                  <span className="text-muted">
                     {c.ownerUserId
                       ? ownerSelectLabel(c.ownerFirstName)
                       : "Shared"}
                   </span>
                   {priorityChange && (
-                    <span className="text-amber-400">{priorityChange}</span>
+                    <span className="text-accent">{priorityChange}</span>
                   )}
-                  <span className="text-gray-500">
+                  <span className="text-muted">
                     Created: {format(parseISO(c.createdAt), "MMM d, yyyy")}
                   </span>
-                  <span className="text-gray-500">
+                  <span className="text-muted">
                     Completed: {c.completedAt && format(parseISO(c.completedAt), "MMM d, yyyy")}
                   </span>
                   <button
                     type="button"
                     onClick={() => deleteMutation.mutate(c.id)}
-                    className="ml-auto shrink-0 text-gray-400 hover:text-red-400 p-1"
-                    aria-label="Remove from completions"
+                    className="btn-icon -mr-3 ml-auto hover:text-danger"
+                    aria-label={`Remove ${c.title} from completions`}
                   >
-                    <TrashIcon className="h-4 w-4" />
+                    <TrashIcon className="h-[1.375rem] w-[1.375rem]" />
                   </button>
                 </li>
               );
@@ -1010,9 +893,9 @@ export default function ProjectsWidget({
       )}
 
       {completionsTab === "priority" && (
-        <div className="h-64">
+        <div className="h-80 text-[1.0625rem]">
           {priorityChartData.length === 0 ? (
-            <p className="text-gray-400 text-sm">No data for pie chart.</p>
+            <p className="text-lg text-muted">No data for pie chart.</p>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -1022,14 +905,16 @@ export default function ProjectsWidget({
                   nameKey="name"
                   cx="50%"
                   cy="50%"
-                  outerRadius={80}
+                  outerRadius="70%"
+                  stroke="rgb(var(--c-canvas))"
+                  isAnimationActive={false}
                   label={({ name, value }) => `${name}: ${value}`}
                 >
                   {priorityChartData.map((entry, index) => (
                     <Cell key={index} fill={entry.fill} />
                   ))}
                 </Pie>
-                <Tooltip />
+                <Tooltip {...CHART_TOOLTIP} />
               </PieChart>
             </ResponsiveContainer>
           )}
@@ -1043,16 +928,16 @@ export default function ProjectsWidget({
             if (!data || data.length === 0) return null;
             return (
               <div key={p}>
-                <h4 className="text-sm font-medium text-gray-300 mb-2">
+                <h4 className="mb-2 text-lg font-semibold text-muted">
                   Priority {p} completions by duration
                 </h4>
                 <div className="h-48">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
-                      <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                      <YAxis tick={{ fontSize: 10 }} />
-                      <Tooltip />
-                      <Bar dataKey="count" fill="#3b82f6" name="Count" />
+                      <XAxis dataKey="name" tick={CHART_TICK} stroke={CHART_COLORS.line} />
+                      <YAxis allowDecimals={false} tick={CHART_TICK} stroke={CHART_COLORS.line} />
+                      <Tooltip {...CHART_TOOLTIP} />
+                      <Bar dataKey="count" fill={CHART_COLORS.priority1} name="Count" maxBarSize={72} isAnimationActive={false} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -1062,39 +947,68 @@ export default function ProjectsWidget({
           {[1, 2, 3].every(
             (p) => !timeChartDataByPriority[p as 1 | 2 | 3]?.length
           ) && (
-            <p className="text-gray-400 text-sm">No duration data yet.</p>
+            <p className="text-lg text-muted">No duration data yet.</p>
           )}
         </div>
       )}
     </div>
   );
 
-  const expandedBody = view === "completions" ? completionsContent : kanbanContent;
+  const kanbanActions = (
+    <>
+      <button type="button" onClick={() => setView("completions")} className="btn btn-secondary">
+        View Completions
+      </button>
+      <button type="button" onClick={() => setShowAddForm(!showAddForm)} className="btn btn-primary">
+        {showAddForm ? (
+          "Cancel"
+        ) : (
+          <>
+            <PlusIcon className="h-5 w-5 stroke-2" />
+            Add Todo
+          </>
+        )}
+      </button>
+    </>
+  );
+  const completionsActions = (
+    <button type="button" onClick={() => setView("kanban")} className="btn btn-secondary">
+      Back to kanban
+    </button>
+  );
 
-  const collapsedColumns = columns.filter((col) => col.id !== "COMPLETE");
-  const collapsedContent = (
-    <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 items-center justify-items-start">
-      {collapsedColumns.map((col) => (
-        <Fragment key={col.id}>
-          <span className="text-sm font-medium">
-            {col.id === "NOT_READY" ? "Projects" : col.label}
-          </span>
-          <span className="text-lg font-semibold tabular-nums text-right justify-self-end">
-            {counts[col.id] ?? 0}
-          </span>
-        </Fragment>
-      ))}
-    </div>
+  const summary = (
+    <dl>
+      {columns
+        .filter((col) => col.id !== "COMPLETE")
+        .map((col) => (
+          <div
+            key={col.id}
+            className={`flex items-baseline justify-between gap-3 ${
+              isExpanded ? "border-t border-edge text-xl leading-[3.125rem]" : "text-lg leading-[2.125rem]"
+            }`}
+          >
+            <dt className="min-w-0 truncate text-muted">
+              {col.id === "NOT_READY" ? "Projects" : col.label}
+            </dt>
+            <dd className={`font-medium tabular-nums ${isExpanded ? "text-3xl" : "text-[1.625rem]"}`}>
+              {counts[col.id] ?? 0}
+            </dd>
+          </div>
+        ))}
+    </dl>
   );
 
   return (
     <Widget
-      title="Projects"
-      expandedContent={expandedBody}
+      name="Projects"
+      expandedTitle={view === "completions" ? "Completions" : "Kanban"}
+      expandedActions={view === "completions" ? completionsActions : kanbanActions}
+      expandedContent={view === "completions" ? completionsContent : kanbanContent}
       isExpanded={isExpanded}
       onExpandToggle={onExpandToggle}
     >
-      {collapsedContent}
+      {summary}
     </Widget>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
-import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import Clock from "@/components/ui/Clock";
+import { WidgetNavigationContext, useDashboardHeader } from "@/components/layout/dashboard-shell";
 import WeatherWidget from "@/components/widgets/WeatherWidget";
 import ScheduleWidget from "@/components/widgets/ScheduleWidget";
 import DinnersWidget from "@/components/widgets/DinnersWidget";
@@ -9,150 +10,121 @@ import GroceriesWidget from "@/components/widgets/GroceriesWidget";
 import BudgetWidget from "@/components/widgets/BudgetWidget";
 import ProjectsWidget from "@/components/widgets/ProjectsWidget";
 
-const WIDGETS = [
-  { component: WeatherWidget },
-  { component: ScheduleWidget },
-  { component: DinnersWidget },
-  { component: GroceriesWidget },
-  { component: BudgetWidget },
-  { component: ProjectsWidget },
-] as const;
+/** Order when moving between opened widgets. */
+const WIDGETS = {
+  weather: WeatherWidget,
+  schedule: ScheduleWidget,
+  dinners: DinnersWidget,
+  groceries: GroceriesWidget,
+  budget: BudgetWidget,
+  projects: ProjectsWidget,
+} as const;
+
+type WidgetId = keyof typeof WIDGETS;
+const WIDGET_IDS = Object.keys(WIDGETS) as WidgetId[];
 
 const SWIPE_THRESHOLD_PX = 50;
 
-const DINNERS_WIDGET_INDEX = 2;
-const PROJECTS_WIDGET_INDEX = 5;
+/** Whether a sideways swipe on `target` already means something else: a drag, a dialog or a scroll. */
+function handlesSidewaysTouch(target: Element, container: Element): boolean {
+  if (target.closest("[data-no-swipe]")) return true;
+  for (let el: Element | null = target; el && el !== container; el = el.parentElement) {
+    if (el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX === "auto") return true;
+  }
+  return false;
+}
+
+const LAYOUT_CLASS = "flex min-h-screen-safe flex-col bg-canvas split:h-screen-safe split:flex-row";
 
 export default function DashboardWidgets() {
-  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
-  const [expandToView, setExpandToView] = useState<"rotation" | "completions" | null>(null);
-  const touchStartX = useRef<number | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const header = useDashboardHeader();
+  const [expanded, setExpanded] = useState<WidgetId | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
-  const goPrev = useCallback(
-    () => setExpandedIndex((i) => (i === null ? null : (i - 1 + WIDGETS.length) % WIDGETS.length)),
+  const move = useCallback(
+    (step: number) =>
+      setExpanded((id) =>
+        id === null
+          ? null
+          : WIDGET_IDS[(WIDGET_IDS.indexOf(id) + step + WIDGET_IDS.length) % WIDGET_IDS.length]
+      ),
     []
   );
-  const goNext = useCallback(
-    () => setExpandedIndex((i) => (i === null ? null : (i + 1) % WIDGETS.length)),
-    []
-  );
+  const navigation = useMemo(() => ({ goPrev: () => move(-1), goNext: () => move(1) }), [move]);
+
+  // On phones the page itself scrolls, so start each view at the top.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [expanded]);
 
   useEffect(() => {
-    if (expandedIndex === null) return;
+    if (expanded === null) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (document.querySelector('[role="dialog"]')) return;
       if (e.key === "ArrowLeft") {
         e.preventDefault();
-        goPrev();
+        navigation.goPrev();
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
-        goNext();
+        navigation.goNext();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [expandedIndex, goPrev, goNext]);
+  }, [expanded, navigation]);
 
-  const onTouchStart = useCallback((e: React.TouchEvent) => {
-    touchStartX.current = e.targetTouches[0].clientX;
-  }, []);
+  const onTouchStart = (e: React.TouchEvent) => {
+    const { clientX, clientY } = e.targetTouches[0];
+    touchStart.current = handlesSidewaysTouch(e.target as Element, e.currentTarget)
+      ? null
+      : { x: clientX, y: clientY };
+  };
 
-  const onTouchEnd = useCallback(
-    (e: React.TouchEvent) => {
-      if (touchStartX.current === null || expandedIndex === null) return;
-      const endX = e.changedTouches[0].clientX;
-      const delta = endX - touchStartX.current;
-      if (delta > SWIPE_THRESHOLD_PX) goPrev();
-      else if (delta < -SWIPE_THRESHOLD_PX) goNext();
-      touchStartX.current = null;
-    },
-    [expandedIndex, goPrev, goNext]
-  );
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (touchStart.current === null) return;
+    const deltaX = e.changedTouches[0].clientX - touchStart.current.x;
+    const deltaY = e.changedTouches[0].clientY - touchStart.current.y;
+    touchStart.current = null;
+    if (Math.abs(deltaX) <= Math.abs(deltaY)) return;
+    if (deltaX > SWIPE_THRESHOLD_PX) navigation.goPrev();
+    else if (deltaX < -SWIPE_THRESHOLD_PX) navigation.goNext();
+  };
 
-  if (expandedIndex !== null) {
-    const CurrentWidget = WIDGETS[expandedIndex].component;
+  if (expanded !== null) {
+    const ExpandedWidget = WIDGETS[expanded];
     return (
-      <div
-        ref={containerRef}
-        className="relative flex w-full flex-col"
-        style={{ minHeight: "calc(100vh - 8rem)" }}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
-        data-widget-expanded-view
-      >
-        {/* Arrow buttons: visible on md and up */}
-        <button
-          type="button"
-          onClick={goPrev}
-          className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-gray-700/90 p-2 text-white shadow-lg transition hover:bg-gray-600 md:flex hidden"
-          aria-label="Previous widget"
+      <WidgetNavigationContext.Provider value={navigation}>
+        <div
+          className={LAYOUT_CLASS}
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
+          data-dashboard-split
         >
-          <ChevronLeftIcon className="h-6 w-6" />
-        </button>
-        <button
-          type="button"
-          onClick={goNext}
-          className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-gray-700/90 p-2 text-white shadow-lg transition hover:bg-gray-600 md:flex hidden"
-          aria-label="Next widget"
-        >
-          <ChevronRightIcon className="h-6 w-6" />
-        </button>
-
-        {/* Expanded view: fills full content area below header; horizontal padding so Prev/Next buttons do not overlap content */}
-        <div className="flex min-h-0 flex-1 flex-col py-4 md:py-0 md:px-14">
-          <div className="min-h-0 flex-1 overflow-auto">
-            {expandedIndex === DINNERS_WIDGET_INDEX ? (
-              <DinnersWidget
-                isExpanded={true}
-                onExpandToggle={() => setExpandedIndex(null)}
-                expandToView={
-                  expandToView === "rotation" ? "rotation" : undefined
-                }
-                clearExpandToView={() => setExpandToView(null)}
-              />
-            ) : expandedIndex === PROJECTS_WIDGET_INDEX ? (
-              <ProjectsWidget
-                isExpanded={true}
-                onExpandToggle={() => setExpandedIndex(null)}
-                expandToView={
-                  expandToView === "completions" ? "completions" : undefined
-                }
-                clearExpandToView={() => setExpandToView(null)}
-              />
-            ) : (
-              <CurrentWidget
-                isExpanded={true}
-                onExpandToggle={() => setExpandedIndex(null)}
-              />
-            )}
-          </div>
+          <ExpandedWidget isExpanded onExpandToggle={() => setExpanded(null)} />
         </div>
-      </div>
+      </WidgetNavigationContext.Provider>
     );
   }
 
   return (
-    <div
-      className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
-      data-dashboard-widgets="grid"
-    >
-      {WIDGETS.map(({ component: WidgetComponent }, i) => (
-        <WidgetComponent
-          key={i}
-          isExpanded={false}
-          onExpandToggle={() => setExpandedIndex(i)}
-          onExpandToRotation={
-            WidgetComponent === DinnersWidget
-              ? () => {
-                  setExpandToView("rotation");
-                  setExpandedIndex(DINNERS_WIDGET_INDEX);
-                }
-              : undefined
-          }
-        />
-      ))}
+    <div className={LAYOUT_CLASS} data-dashboard-split>
+      <div className="px-5 pt-2 split:hidden">{header}</div>
+      <aside className="flex shrink-0 flex-col gap-8 bg-panel px-5 py-6 split:w-[28.25rem] split:overflow-y-auto split:px-9 split:py-[1.875rem]">
+        <Clock size="large" />
+        <WeatherWidget className="mt-auto !border-edge" onExpandToggle={() => setExpanded("weather")} />
+      </aside>
+      <main className="flex min-w-0 flex-1 flex-col gap-6 px-5 pb-7 pt-4 split:overflow-y-auto split:px-9 split:pt-3.5">
+        <div className="-mb-4 hidden split:block">{header}</div>
+        <DinnersWidget onExpandToggle={() => setExpanded("dinners")} />
+        <ScheduleWidget onExpandToggle={() => setExpanded("schedule")} />
+        <div className="mt-auto grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-[9.375rem_minmax(0,1fr)_11.875rem]">
+          <GroceriesWidget onExpandToggle={() => setExpanded("groceries")} />
+          <BudgetWidget onExpandToggle={() => setExpanded("budget")} />
+          <ProjectsWidget onExpandToggle={() => setExpanded("projects")} />
+        </div>
+      </main>
     </div>
   );
 }

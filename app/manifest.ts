@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { LIGHT_THEME } from "@/lib/theme";
 
 /**
  * Web app manifest so the app can be installed and opened in standalone/fullscreen
@@ -13,8 +14,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Household dashboard: weather, schedule, dinners, groceries, budget",
     start_url: "/login",
     display: "standalone",
-    background_color: "#111827",
-    theme_color: "#1f2937",
+    background_color: LIGHT_THEME.canvas,
+    theme_color: LIGHT_THEME.canvas,
     orientation: "any",
     // Chrome on Android needs raster icons (192px and 512px) before it offers
     // "Install app"; an SVG-only manifest falls back to a plain shortcut at best.

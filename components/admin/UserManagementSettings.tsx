@@ -57,22 +57,22 @@ function ConfirmModal({
   onCancel: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-      <div className="bg-gray-800 rounded-lg p-6 shadow-xl max-w-md w-full mx-4 border border-gray-700">
-        <h3 className="text-lg font-semibold text-white mb-2">{title}</h3>
-        <p className="text-gray-300 mb-6">{message}</p>
+    <div className="dialog-backdrop">
+      <div className="dialog">
+        <h3 className="text-xl font-semibold mb-2">{title}</h3>
+        <p className="text-ink mb-6">{message}</p>
         <div className="flex justify-end gap-3">
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 text-gray-300 hover:text-white border border-gray-600 rounded hover:bg-gray-700"
+            className="btn btn-raised"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
+            className="btn btn-danger"
           >
             {confirmLabel}
           </button>
@@ -106,27 +106,27 @@ function AddUserModal({
   onCancel: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-      <div className="bg-gray-800 rounded-lg p-6 shadow-xl max-w-md w-full mx-4 border border-gray-700">
-        <h3 className="text-lg font-semibold text-white mb-4">Add New User</h3>
+    <div className="dialog-backdrop">
+      <div className="dialog">
+        <h3 className="text-xl font-semibold mb-4">Add New User</h3>
         {error && (
-          <p className="text-red-400 text-sm mb-4" role="alert">
+          <p className="text-danger text-base mb-4" role="alert">
             {error}
           </p>
         )}
         <div className="space-y-4">
           <div>
-            <label className="block text-sm text-gray-300 mb-1">Email</label>
+            <label className="block text-base text-muted mb-1.5">Email</label>
             <input
               type="email"
               required
               value={form.email}
               onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-              className="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white"
+              className="field"
             />
           </div>
           <div>
-            <label className="block text-sm text-gray-300 mb-1">First name</label>
+            <label className="block text-base text-muted mb-1.5">First name</label>
             <input
               type="text"
               required
@@ -134,11 +134,11 @@ function AddUserModal({
               onChange={(e) =>
                 setForm((p) => ({ ...p, firstName: e.target.value }))
               }
-              className="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white"
+              className="field"
             />
           </div>
           <div>
-            <label className="block text-sm text-gray-300 mb-1">Last name</label>
+            <label className="block text-base text-muted mb-1.5">Last name</label>
             <input
               type="text"
               required
@@ -146,17 +146,17 @@ function AddUserModal({
               onChange={(e) =>
                 setForm((p) => ({ ...p, lastName: e.target.value }))
               }
-              className="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white"
+              className="field"
             />
           </div>
           <div>
-            <label className="block text-sm text-gray-300 mb-1">Role</label>
+            <label className="block text-base text-muted mb-1.5">Role</label>
             <select
               value={form.role}
               onChange={(e) =>
                 setForm((p) => ({ ...p, role: e.target.value as UserRole }))
               }
-              className="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white"
+              className="field"
             >
               {ROLE_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -166,7 +166,7 @@ function AddUserModal({
             </select>
           </div>
           <div>
-            <label className="block text-sm text-gray-300 mb-1">Status</label>
+            <label className="block text-base text-muted mb-1.5">Status</label>
             <select
               value={form.status}
               onChange={(e) =>
@@ -175,7 +175,7 @@ function AddUserModal({
                   status: e.target.value as "active" | "inactive",
                 }))
               }
-              className="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white"
+              className="field"
             >
               {STATUS_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -190,7 +190,7 @@ function AddUserModal({
             type="button"
             onClick={onCancel}
             disabled={saving}
-            className="px-4 py-2 text-gray-300 hover:text-white border border-gray-600 rounded hover:bg-gray-700 disabled:opacity-50"
+            className="btn btn-raised"
           >
             Cancel
           </button>
@@ -198,7 +198,7 @@ function AddUserModal({
             type="button"
             onClick={onSave}
             disabled={saving}
-            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
+            className="btn btn-primary"
           >
             {saving ? "Saving..." : "Save"}
           </button>
@@ -455,7 +455,7 @@ export default function UserManagementSettings() {
   };
 
   if (loading) {
-    return <div className="text-gray-400">Loading...</div>;
+    return <div className="text-muted">Loading...</div>;
   }
 
   const existingUsers = users.filter((u) => u.status !== "pending_approval");
@@ -466,8 +466,8 @@ export default function UserManagementSettings() {
         <div
           className={
             message.type === "ok"
-              ? "text-green-400 bg-green-900/30 border border-green-700 rounded p-3"
-              : "text-red-400 bg-red-900/30 border border-red-700 rounded p-3"
+              ? "text-success bg-success/10 border border-success/40 rounded p-3"
+              : "text-danger bg-danger/10 border border-danger/40 rounded p-3"
           }
         >
           {message.text}
@@ -480,29 +480,29 @@ export default function UserManagementSettings() {
             type="checkbox"
             checked={allowAccountCreation}
             onChange={(e) => setAllowAccountCreation(e.target.checked)}
-            className="rounded border-gray-600 bg-gray-700 text-blue-500"
+            className="checkbox"
           />
-          <span className="text-gray-200">
+          <span className="text-ink">
             Allow new account sign-ups (new accounts go to approval queue)
           </span>
         </label>
       </div>
 
       <div className="flex justify-between items-center">
-        <h3 className="text-base font-semibold text-white">Existing users</h3>
+        <h3 className="text-base font-semibold text-ink">Existing users</h3>
         <button
           type="button"
           onClick={openAddUser}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+          className="btn btn-primary"
         >
           <PlusIcon className="h-5 w-5" />
           Add New User
         </button>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-base">
           <thead>
-            <tr className="border-b border-gray-600 text-gray-300">
+            <tr className="border-b border-edge text-ink">
               <th className="py-2 pr-4">First name</th>
               <th className="py-2 pr-4">Last name</th>
               <th className="py-2 pr-4">Email</th>
@@ -514,7 +514,7 @@ export default function UserManagementSettings() {
           </thead>
           <tbody>
             {existingUsers.map((u) => (
-              <tr key={u.id} className="border-b border-gray-700">
+              <tr key={u.id} className="border-b border-edge">
                 <td className="py-2 pr-4">
                   <input
                     type="text"
@@ -522,7 +522,7 @@ export default function UserManagementSettings() {
                     onChange={(e) =>
                       updateUser(u.id, { firstName: e.target.value || null })
                     }
-                    className="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1 text-white"
+                    className="field min-w-36"
                   />
                 </td>
                 <td className="py-2 pr-4">
@@ -532,10 +532,10 @@ export default function UserManagementSettings() {
                     onChange={(e) =>
                       updateUser(u.id, { lastName: e.target.value || null })
                     }
-                    className="w-full bg-gray-700 border border-gray-600 rounded px-2 py-1 text-white"
+                    className="field min-w-36"
                   />
                 </td>
-                <td className="py-2 pr-4 text-gray-300">{u.email}</td>
+                <td className="py-2 pr-4 text-ink">{u.email}</td>
                 <td className="py-2 pr-4">
                   <select
                     value={u.status ?? "active"}
@@ -544,7 +544,7 @@ export default function UserManagementSettings() {
                         status: e.target.value as "active" | "inactive",
                       })
                     }
-                    className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-white"
+                    className="field min-w-36"
                   >
                     {STATUS_OPTIONS.map((o) => (
                       <option key={o.value} value={o.value}>
@@ -561,7 +561,7 @@ export default function UserManagementSettings() {
                         role: e.target.value as UserRole,
                       })
                     }
-                    className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-white"
+                    className="field min-w-36"
                   >
                     {ROLE_OPTIONS.map((o) => (
                       <option key={o.value} value={o.value}>
@@ -577,12 +577,12 @@ export default function UserManagementSettings() {
                     onChange={(e) =>
                       updateUser(u.id, { accentColor: e.target.value })
                     }
-                    className="h-9 w-9 cursor-pointer rounded border border-gray-600 bg-transparent p-0"
+                    className="h-9 w-9 cursor-pointer rounded border border-edge bg-transparent p-0"
                     title="User color"
                     aria-label={`Color for ${u.firstName ?? u.email}`}
                   />
                 </td>
-                <td className="py-2 pr-4 flex gap-2">
+                <td className="space-x-2 whitespace-nowrap py-2 pr-4">
                   <button
                     type="button"
                     onClick={() =>
@@ -592,7 +592,7 @@ export default function UserManagementSettings() {
                         email: u.email,
                       })
                     }
-                    className="text-gray-400 hover:text-white"
+                    className="text-muted hover:text-ink"
                     title="Sign out"
                     aria-label="Sign out user"
                   >
@@ -607,7 +607,7 @@ export default function UserManagementSettings() {
                         email: u.email,
                       })
                     }
-                    className="text-gray-400 hover:text-red-400"
+                    className="text-muted hover:text-danger"
                     title="Delete"
                     aria-label="Delete user"
                   >
@@ -622,11 +622,11 @@ export default function UserManagementSettings() {
 
       {approvalRows.length > 0 && (
         <>
-          <h3 className="text-base font-semibold text-white">Approval queue</h3>
+          <h3 className="text-base font-semibold text-ink">Approval queue</h3>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-base">
               <thead>
-                <tr className="border-b border-gray-600 text-gray-300">
+                <tr className="border-b border-edge text-ink">
                   <th className="py-2 pr-4">First name</th>
                   <th className="py-2 pr-4">Last name</th>
                   <th className="py-2 pr-4">Email</th>
@@ -636,14 +636,14 @@ export default function UserManagementSettings() {
               </thead>
               <tbody>
                 {approvalRows.map((r) => (
-                  <tr key={r.userId} className="border-b border-gray-700">
-                    <td className="py-2 pr-4 text-gray-300">
+                  <tr key={r.userId} className="border-b border-edge">
+                    <td className="py-2 pr-4 text-ink">
                       {r.firstName ?? "—"}
                     </td>
-                    <td className="py-2 pr-4 text-gray-300">
+                    <td className="py-2 pr-4 text-ink">
                       {r.lastName ?? "—"}
                     </td>
-                    <td className="py-2 pr-4 text-gray-300">{r.email}</td>
+                    <td className="py-2 pr-4 text-ink">{r.email}</td>
                     <td className="py-2 pr-4">
                       <select
                         value={r.action}
@@ -652,7 +652,7 @@ export default function UserManagementSettings() {
                             action: e.target.value as ApprovalRow["action"],
                           })
                         }
-                        className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-white"
+                        className="field min-w-36"
                       >
                         <option value="">—</option>
                         <option value="approve">Approve</option>
@@ -668,7 +668,7 @@ export default function UserManagementSettings() {
                           })
                         }
                         disabled={r.action !== "approve"}
-                        className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-white disabled:opacity-50"
+                        className="field min-w-36"
                       >
                         {ROLE_OPTIONS.map((o) => (
                           <option key={o.value} value={o.value}>
@@ -689,7 +689,7 @@ export default function UserManagementSettings() {
         type="button"
         onClick={handleSave}
         disabled={saving}
-        className="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
+        className="btn btn-primary"
       >
         {saving ? "Saving..." : "Save"}
       </button>

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getWeatherData } from "@/lib/api/weather";
 import { getAppConfig } from "@/lib/app-config";
+import { DEFAULT_WEATHER_ICON_SET } from "@/lib/weather-icons";
 
 export async function GET(request: Request) {
   try {
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
     const weather = await getWeatherData(lat, lon);
     return NextResponse.json({
       ...weather,
-      weatherIconSet: config.weatherIconSet ?? "openweather",
+      weatherIconSet: config.weatherIconSet ?? DEFAULT_WEATHER_ICON_SET,
     });
   } catch (error) {
     console.error("Weather API error:", error);

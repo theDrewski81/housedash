@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { getAppConfig, type CalendarConfig } from "@/lib/app-config";
+import { isWeatherIconSet } from "@/lib/weather-icons";
 import { prisma } from "@/lib/db/prisma";
 import { writeAuditLog } from "@/lib/app-config";
 import type { Prisma } from "@prisma/client";
@@ -53,14 +54,11 @@ export async function PATCH(request: NextRequest) {
         ? (body.weatherLocation as string).trim()
         : undefined;
     const weatherIconSetRaw = body.weatherIconSet as string | undefined;
-    const weatherIconSet =
-      weatherIconSetRaw === "meteocons" ||
-      weatherIconSetRaw === "visualcrossing" ||
-      weatherIconSetRaw === "openweather"
-        ? weatherIconSetRaw
-        : weatherIconSetRaw === "" || weatherIconSetRaw === null
-          ? null
-          : undefined;
+    const weatherIconSet = isWeatherIconSet(weatherIconSetRaw)
+      ? weatherIconSetRaw
+      : weatherIconSetRaw === "" || weatherIconSetRaw === null
+        ? null
+        : undefined;
     const calendarConfigsRaw = body.calendarConfigs as unknown;
 
     let weatherLocationName: string | null | undefined;
@@ -176,12 +174,7 @@ export async function PATCH(request: NextRequest) {
       : null;
 
     const rawWeatherIconSet = (updated as { weatherIconSet?: string | null }).weatherIconSet;
-    const parsedWeatherIconSet =
-      rawWeatherIconSet === "meteocons" ||
-      rawWeatherIconSet === "visualcrossing" ||
-      rawWeatherIconSet === "openweather"
-        ? rawWeatherIconSet
-        : null;
+    const parsedWeatherIconSet = isWeatherIconSet(rawWeatherIconSet) ? rawWeatherIconSet : null;
 
     return NextResponse.json({
       allowAccountCreation: updated.allowAccountCreation,
